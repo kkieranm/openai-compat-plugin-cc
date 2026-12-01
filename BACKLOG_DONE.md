@@ -4,6 +4,99 @@ Completed (or dropped) items, newest first. Each keeps its stable ID. Items clos
 tracker moved into the repo are listed by title only; their full record is the GitHub issue of the
 same number. Shipped work is also summarised in `CHANGELOG.md`.
 
+- **#49. Benchmark Splash (Inkling-2-Mini) and document its config** (filed 2026-11-30, owner request)
+  Expected diff: ~30 lines (README Splash paragraph + detected-window list, one CHANGELOG bullet), base
+  76e3fd5. Work dir: `~/.cache/feature/oai-49-o7pH7C`. Grill (fable+sonnet, 2 rounds, converged):
+  Splash/Inkling arm only, all 10 review cases, `--runs 2 --cold --max-seconds 1800`, plus
+  `bench/task-run.mjs` x3; capped cases reported as timeouts; 2026-10-05 multi-server results cited as
+  non-comparable context only (different model, thinking off, low-power mode). Rejected: a same-session LM
+  Studio Qwen3.8-27B control arm (one noisy run cannot beat the bench's spread and confounds model, server
+  and thinking) — worth a follow-up only if recall clears the historical 0–2 floor in both runs. Effort:
+  the default-effort (`high`) control on `caps` reasoned for 476 s until the first attempt ended as
+  `token-reserve-cutoff` (`max_tokens` 32,768); the salvage follow-up (2,048 tokens) answered but was cut
+  short, so the run's reason is `token-exhaustion` and it was not graded. The owner then chose "the
+  highest effort that scores" (second-opinion's pick, over "the lowest"): `medium` completed on `caps` (0
+  of 1 defect found), so the full run is at `--reasoning-effort medium`. `config-origin` (2,226 tokens)
+  completed at the default effort (scorer: 1 of 2; by hand 2 of 2: its
+  `credential-inherited-across-origin` match describes that defect itself, where the medium runs' matches
+  on that anchor line describe a different problem, and its unmatched finding that the base URL's query
+  string is dropped is the other symptom of `url-origin-strips-credentials`), so the default-effort
+  failure is scoped to the large review; on `config-origin`, the one case graded at both efforts, the
+  default found more by hand (medium 1 of 2 per run) and fewer by scorer (medium 2 of 2 per run).
+  Preflight: per-request `--enable-thinking false` and `--reasoning-effort none` did not stop thinking
+  (reasoning tokens 33 and 44 against 54 at the default, `minimal` 23, on a one-word prompt). After 600 s
+  idle Splash frees the weights; the next request's prefill was 3.9 s for 71 tokens against 0.1–0.2 s
+  warm. Measurements (Splash 1.7.4, M3 Max 36 GB, `--reasoning-effort medium`, `--cold`, 2 runs per case):
+  20 of 20 runs answered and were graded, no retries, no timeouts.
+
+  | Case | Prompt tokens | Prefill (s) | Generation (s, per run) | Generation speed (tok/s) | Known defects found, scorer count (both runs) |
+  |---|---|---|---|---|---|
+  | caps | 35,303 | 51 | 225–349 | 54.5–54.9 | 0 of 2 |
+  | config-origin | 2,227 | 3 | 87 | 71.9–76.5 | 4 of 4 |
+  | docs-only (control) | 5,098 | 6 | 28–69 | 70.2–80.8 | — (3 false positives) |
+  | hold1-exit-code | 16,888 | 22 | 39–147 | 60.7–64.1 | 0 of 8 |
+  | hold2-hostile-coercion | 16,912 | 22 | 62–72 | 62.2–66.2 | 0 of 2 |
+  | hold3-docs-only (control) | 92,570 | 168–170 | 137–156 | 58.3–58.8 | — (3 false positives) |
+  | hold4-unref-order | 13,521 | 18 | 94–116 | 62.3–62.4 | 0 of 2 |
+  | model-info | 48,403 | 73 | 371–469 | 51.4–55.3 | 2 of 4 |
+  | scaffold | 56,505 | 88 | 415–480 | 52.3–54.3 | 2 of 6 |
+  | structured | 70,043 | 115–116 | 374–503 | 47.8–48.4 | 1 of 6 |
+
+  Recall per run (scorer match counts): 5 of 17 and 4 of 17. By hand, four of those nine matches —
+  `credential-inherited-across-origin` in both `config-origin` runs and both `scaffold` runs — quote the
+  defect's anchor line but describe a different problem on it (an unknown `--provider` with `--base-url`
+  building a profile, not a credential sent to another origin); the other five hold, and none of the
+  medium runs' unmatched findings names a further defect. Hand counts are therefore 3 of 17 and 2 of 17
+  (`config-origin` 2 of 4, `scaffold` 0 of 6), and the scorer can overcount as well as undercount. The
+  historical 0–2 floor is the bench's scorer count over the eight 2026-10-05 records (the vMLX re-run
+  excluded), graded over 6 to 17 defects per run. Re-judging its seven matches by hand, one holds
+  (`credential-inherited-across-origin` in `2026-10-06T01-22-22-007Z`); the other six describe a different
+  problem, so its hand floor is 0–1. Those runs used a different model with thinking off and its own
+  sampling settings, so neither count compares like for like; the control-arm follow-up condition above
+  reads as met in both runs on scorer counts (5 and 4 against 0–2) and on hand counts (3 and 2 against
+  0–1, a floor from its matches alone: its unmatched findings were not searched, so it could only rise).
+  It will be decided against the WORTH bar when #49 closes, naming which count it used. Prefill ran at
+  about 550–700 tok/s on the large cases. Server-side default (2026-12-01, owner-approved review
+  widening): restarted with `--default-reasoning-effort medium`, `/v1/models` reported default `medium`,
+  and `caps` with no effort flag completed (35,304 prompt tokens, prefill 51 s, generation 156 s at 56.9
+  tok/s, 0 of 1 defect found).
+
+  Task bench (`prototype-lookup`, 3 runs per arm, 2026-11-30 before the restart, server default `high` as
+  `/v1/models` reported it): neutral 3 exact; pointed 1 exact, 2 partial; none failed.
+
+  Closed 2026-12-01: shipped in 2affa9c (README Splash section serving on port 18084 with a `splash`
+  profile, the detected-window list, the intro naming vMLX and Splash; one CHANGELOG bullet). Review: 13
+  passes, dual-approved at full pass 13 (digest 2550155014b1); no finding open, unresolved or deferred.
+  Control-arm follow-up, decided against the WORTH bar on hand counts (3 and 2 of 17 against the
+  2026-10-05 hand floor of 0–1): the condition reads as met, but it is not filed. No dated instance of a
+  wrong decision made for want of a same-session comparison exists, and its absence destroys no
+  evidence. Per-pass ledger:
+  - pass 1 diff | acceptance-checklist raised 3 fixed B0 T0 D0 deferred 0 dismissed 2 below-bar 0 open 0 (1 merged into F2) | fork-opener raised 4 fixed B0 T0 D2 deferred 0 dismissed 0 below-bar 1 open 0 (F3 widening fixed as D) | opus-adversarial raised 2 fixed B0 T0 D2 | agent-closer raised 5 (refinements to intended fixes; F1 re-dispositioned below-bar) | accepted 5 prev-batch 0 | gaps none
+  - pass 2 full | acceptance-checklist raised 0 | acceptance-whole raised 5 fixed B0 T0 D1 dismissed 4 | fork-opener raised 3 fixed D2 dismissed 1 (superseded) | opus-adversarial raised 6 (deduped) fixed D6 | agent-closer raised 8 (refinements) fixed D6 widening 1 | accepted 10 prev-batch 0 | gaps none
+  - pass 3 diff | acceptance-checklist raised 0 | fork-opener raised 4 fixed D2 below-bar 1 dismissed 1 (steer) | opus-adversarial raised 1 fixed D1 | agent-closer raised 4 (refinements) | accepted 3 prev-batch 1 (ADV3-1 was introduced by batch 2's "includes one match" sentence) | gaps none
+  - pass 4 diff | acceptance-checklist raised 0 | fork-opener raised 3 fixed D1 below-bar 1 dismissed 1 (dup steer) | opus-adversarial raised 1 fixed D1 | agent-closer raised 6 fixed D6 (refinements folded) | accepted 2 prev-batch 0 | gaps none
+  - pass 5 diff | acceptance-checklist raised 1 fixed D1 | fork-opener raised 3 fixed D1 dismissed 1 (verification, no defect) open 0 (F5-3 steer recorded for close) | opus-adversarial raised 2 fixed D2 | agent-closer raised 5 fixed D5 | accepted 9 prev-batch 4 (A5-1, ADV5-2, C5-4, F5-1 in batch-4 text) | gaps none
+  - pass 6 diff | acceptance-checklist raised 0 | fork-opener raised 3 fixed D2 dismissed 1 (steer, resolved by acceptance) | opus-adversarial raised 1 fixed D1 (merged with F6-1) | agent-closer raised 3 fixed D2 below-bar 1 | accepted 5 prev-batch 3 (F6-1, F6-2, ADV6-1) | gaps none
+  - pass 7 diff | acceptance-checklist raised 0 | fork-opener raised 0 | opus-adversarial raised 0 | agent-closer raised 0 | accepted 0 prev-batch 0 | gaps none
+  - pass 8 full | acceptance-checklist raised 0 | acceptance-whole raised 3 dismissed 3 | fork-opener raised 0 | opus-adversarial raised 2 fixed D2 | agent-closer raised 8 fixed D5 dismissed 3 (confirmations/observation) | accepted 7 prev-batch 0 | gaps none (s4 partial read closed by retry shard s4r)
+  - pass 9 diff | acceptance-checklist raised 0 | fork-opener raised 1 fixed D1 | opus-adversarial raised 0 | agent-closer raised 5 fixed D2 below-bar 2 dismissed 1 (confirmation) | accepted 3 prev-batch 2 (F9-1, C9-2 ambiguity created by batch 8) | gaps none
+  - pass 10 diff | acceptance-checklist raised 0 | fork-opener raised 0 | opus-adversarial raised 1 below-bar 1 | agent-closer raised 2 below-bar 1 dismissed 1 (confirmation of F9-1/C9-1) | accepted 0 prev-batch 0 | gaps none
+  - pass 11 full | acceptance-checklist raised 1 dismissed 1 | acceptance-whole raised 8 dismissed 7 open→accepted via closer 1 | fork-opener raised 0 | opus-adversarial raised 1 dismissed 1 | agent-closer raised 1 fixed B1 | accepted 1 prev-batch 0 | gaps none
+  - pass 12 diff | acceptance-checklist raised 0 | fork-opener raised 2 dismissed 2 (steer recorded; plan prose) | opus-adversarial raised 1 below-bar 1 | agent-closer raised 0 | accepted 0 prev-batch 0 | gaps none
+  - pass 13 full | acceptance-checklist raised 1 below-bar 1 | acceptance-whole raised 7 dismissed 7 | fork-opener raised 0 | opus-adversarial raised 0 (5 shards, 26/26 members covered) | agent-closer raised 4 dismissed 4 | accepted 0 prev-batch 0 | gaps none
+
+  Recorded, not filed (none clears the WORTH bar):
+  - The control-arm follow-up above.
+  - Port 18084 itself was never run live. The README command ran on 8001 with otherwise identical flags.
+  - Splash's server-side `--reasoning-effort none` was not tried with the plugin; the README says so.
+  - Ten below-bar wording findings: "every request" vs the help's "Chat and Responses requests";
+    `SPLASH_*_REASONING_EFFORT` env vars unmentioned; "serves the one model" vs `--served-model-name`;
+    "the command's flag"; this entry's unowned "no effort flag"; 2,226 vs 2,227 tokens; table header
+    width; a ragged line; the 2026-10-05 floor's unmatched findings unsearched; no structural test
+    pinning README example ports.
+  - A full review pass's one-hop consumer rule does not pull in the code a docs change's claims
+    describe; the pass-13 finders read that code anyway.
+
 - **#48. Residue from #47 onward: collectTarget path and claim gaps, test isolation, structural guards** (filed 2026-11-08)
 
   The live list is the 2026-11-17 backlog sweep (issue comment 6941016378). It judged every open item
