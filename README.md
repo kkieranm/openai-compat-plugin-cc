@@ -2,7 +2,7 @@
 
 A Claude Code plugin that delegates work to models you host yourself — anything speaking the
 OpenAI-compatible `/v1/chat/completions` API: [LM Studio](https://lmstudio.ai), oMLX,
-Unsloth Studio, MTPLX, or a remote compatible endpoint.
+Unsloth Studio, vMLX, MTPLX, Splash, or a remote compatible endpoint.
 
 Inspired by [`openai/codex-plugin-cc`](https://github.com/openai/codex-plugin-cc), but the transport
 is plain HTTP and the providers are configuration rather than code, so adding one is a config edit.
@@ -126,6 +126,35 @@ MTPLX needs no API key by default. It lists one chat model and answers a request
 with that model, so the plugin refuses an id MTPLX does not list rather than send it. MTPLX thinks by
 default; the plugin's `--enable-thinking false` turns that off.
 
+Splash is not in the seeded config either. Its default port, 8000, is also oMLX's, so serve it on another
+port and add a profile for it:
+
+```sh
+splash serve --model unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M --port 18084 --default-reasoning-effort medium
+```
+
+```json
+"splash": { "baseUrl": "http://localhost:18084/v1", "timeoutSeconds": 1800 }
+```
+
+Splash requires an API key only when it is started with `--api-key` or with `SPLASH_API_KEY` set in its
+environment; then give the profile an `apiKeyEnv` naming a variable that holds the key, set where Claude
+Code runs. It serves the one model it was started with, and the plugin reads its window from that model's
+`max_model_len` in `/v1/models`. After ten idle minutes it frees the model's weights (`--idle-release`), so
+the next request first waits for them to load again. The profile's `timeoutSeconds` raises the wait for the
+first token, which covers reading the prompt and any reload, above its 600-second default: a very large
+request can outlast the default, and one near the detected window may need more than 1800.
+
+The command's `--default-reasoning-effort medium` makes medium the effort of every request that names no
+effort. Without it, Inkling-2-Mini thinks at effort `high`: in a single test, a `/oai:review` whose request
+was about 35,000 tokens reasoned until the plugin cut it off near its reply budget, without a usable answer,
+while the plugin's `--reasoning-effort medium` completed it, and a single-file review completed at `high`.
+With the command's flag, the same review completed without the plugin's effort flag, also in a single test.
+In a one-word-prompt test, neither the plugin's `--enable-thinking false` nor the plugin's
+`--reasoning-effort none` stopped it thinking (its `/v1/models` lists `minimal` to `xhigh` as this model's
+efforts). Splash's own `--reasoning-effort none`, given when the server starts, is documented to turn
+thinking off for every request whatever it asks; that was not tried with the plugin.
+
 Unsloth Studio lists every model on disk in its `/v1/models`, and marks the one it has loaded. With
 several listed and none named, the plugin picks the loaded one once Studio confirms it is a chat model,
 says none is loaded, or lists the several that are and asks. A model is loaded in Studio or with its
@@ -175,7 +204,7 @@ the request after a bare `--` (`/oai:task -- explain the --file flag`) or use `-
   `--max-tokens`, unless the request already asked for no more than that. An HTTP 413 is reported
   with the reason `request-too-large`, and each attempt in the `--json` record carries the
   `maxTokens` it asked for. A cap stated with any other status is not read.
-- **The window is detected automatically** on LM Studio, oMLX, vMLX, MTPLX, Unsloth Studio, vLLM,
+- **The window is detected automatically** on LM Studio, oMLX, vMLX, MTPLX, Unsloth Studio, Splash, vLLM,
   llama.cpp and TGI, and `/oai:setup` shows where the number came from. On MTPLX it is
   `execution_window.tokens` from its `/health`, the window it actually serves — lower than the figure
   its `/v1/models` lists when `--context-window` is set above what fits in memory without

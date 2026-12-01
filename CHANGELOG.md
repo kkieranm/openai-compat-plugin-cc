@@ -7,6 +7,8 @@ All notable changes to this project are documented here, loosely following the
 
 ### Added
 
+- Splash is documented, with a profile on port 18084 since its default port is oMLX's; the existing
+  `/v1/models` `max_model_len` detection reads its window.
 - MTPLX is supported, with its context window detected from `/health`'s `execution_window`: the window
   it actually serves, which is smaller than the one its `/v1/models` lists when `--context-window` is set
   above what fits in memory without `--allow-swap`. Without that reading no window is detected, and an
