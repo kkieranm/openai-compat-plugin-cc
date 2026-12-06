@@ -49,3 +49,10 @@ after six passes, with the remaining scope cut to fixes affecting scores, leaks 
 are listed in the commit message). Committed as e9e2bf3 on local main; not pushed. Next: P5, building the
 private case repo (mining real cases, blind key verification, owner spot-check). Then P7a/P7, whose Claude
 spend needs owner approval.
+
+**Case sources (owner 2026-12-06).** Strict fix-commit mining across about 1,700 commits gave 6 cases (62 candidates,
+56 rejected as features, policy, config or outside-change fixes). Agreed: loosen the miner (a dominant introducing
+commit at 30% of blamed lines; oversized commits trimmed to the files holding blamed lines) and add `seeded` keys
+(one planted bug in a real commit, counted among all keys, never the headline) to reach about 30 cases. Filed for
+later: have the review ladder save the tree it reviews, so its fixed and dismissed findings become `review-fixed` and
+`review-dismissed` keys; until then the false-findings column has no keys.

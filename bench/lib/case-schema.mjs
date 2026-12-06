@@ -19,12 +19,14 @@ const SCHEMA_VERSION = 1;
  * defect a later commit fixed; a `review-fixed` item is a defect a review stage
  * found and the author fixed before committing; a `review-dismissed` item is a
  * finding a review stage raised and dismissed with a reason, so a model that
- * raises it again has made a false finding.
+ * raises it again has made a false finding. A `seeded` item is a defect planted
+ * by hand in a real change; it counts among all keys, never in the headline.
  */
 const KEY_SOURCES = Object.freeze({
   'fix-commit': 'defect',
   'review-fixed': 'defect',
   'review-dismissed': 'non-defect',
+  seeded: 'defect',
 });
 
 /** The headline stratum: defects a later commit proved real. */

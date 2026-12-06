@@ -7,7 +7,7 @@ import { request as httpRequest } from 'node:http';
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { captureCanonical } from '../bench/lib/capture-server.mjs';
-import { loadCase, materializeCase, validateCase } from '../bench/lib/case-schema.mjs';
+import { HEADLINE_SOURCE, isDefect, loadCase, materializeCase, validateCase } from '../bench/lib/case-schema.mjs';
 import { claudeRecord, invokeClaude, readCliVersion } from '../bench/lib/claude-arm.mjs';
 import { evaluateGate } from '../bench/lib/claude-gate.mjs';
 import { cellStatus, hashRequest, localRecord, MODEL_SIDE_REASONS, modelAnswered, SALVAGE_REASONS, servedWindow } from '../bench/lib/local-arm.mjs';
@@ -125,6 +125,13 @@ test('the validator names each problem', () => {
   assert.ok(errors.some((e) => /lines must be/.test(e)));
   assert.ok(errors.some((e) => /at least one defect/.test(e)));
   assert.ok(validateCase({ schema: 1, id: 'a', origin: { repo: 'r' }, keys: [{ id: 'k', source: 'guess', file: 'a', summary: 's' }] }).some((e) => /source must be one of/.test(e)));
+});
+
+test('a seeded key is a defect outside the headline stratum', () => {
+  const key = { id: 'k', source: 'seeded', file: 'a', summary: 's' };
+  assert.deepEqual(validateCase({ schema: 1, id: 'a', origin: { repo: 'r' }, keys: [key] }), []);
+  assert.equal(isDefect(key), true);
+  assert.notEqual(HEADLINE_SOURCE, 'seeded');
 });
 
 test('a materialised case shows the change as uncommitted work', async () => {
