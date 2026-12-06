@@ -3,7 +3,7 @@
 Open work only, in ascending ID order. Completed items move to `BACKLOG_DONE.md`; blocked/refuted/
 not-worth-doing items to `BACKLOG_PARKED.md`. IDs are stable and never reused; they continue the
 GitHub issue/PR numbering this tracker replaced, so an existing `#N` reference names the same item.
-The next ID is `max+1` over all three files (highest used: #50).
+The next ID is `max+1` over all three files (highest used: #51).
 
 ## #50 Rebuild the review benchmark from real cross-repo cases, local and Claude models side by side
 
@@ -56,3 +56,15 @@ commit at 30% of blamed lines; oversized commits trimmed to the files holding bl
 (one planted bug in a real commit, counted among all keys, never the headline) to reach about 30 cases. Filed for
 later: have the review ladder save the tree it reviews, so its fixed and dismissed findings become `review-fixed` and
 `review-dismissed` keys; until then the false-findings column has no keys.
+
+## #51 Find each local model's best settings for /oai:review on the review benchmark
+
+Opened 2026-12-06 at the owner's request, after #50's first runs. Every local model so far ran with the
+server's defaults (thinking on, default sampling). On Unsloth Studio, gemma-4-12b wrote 5,600-14,300 output
+tokens per review at about 35-40 tok/s, so a case took 3-7 minutes, against a 28 s median for
+qwen3.6-35b-a3b on LM Studio. Memory was not the cause: no swap-outs during the run.
+
+Settings to vary per model: thinking on or off (`--enable-thinking`), reasoning effort, sampling (each
+model's generation_config versus server defaults), and the window. Each setting is its own arm, and runs
+are compared on readable reviews, bugs found and response time over the same cases. Depends on #50's case
+repo and harness.
