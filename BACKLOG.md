@@ -45,6 +45,7 @@ commit, so runs from different code cannot be told apart.
 
 **State (2026-12-06).** The harness is built: `bench/review-bench.mjs`, `bench/compare-bench.mjs` and
 `bench/lib/`, with synthetic fixtures, tests and docs. The review ended on the owner's ship-as-is decision
-after six passes; the last fix batch is applied and the suite is green. Commit is pending, and nothing is
-pushed. Next: P5, building the private case repo and its denylist, which starts only after the harness
-commit (owner decision 2026-12-05).
+after six passes, with the remaining scope cut to fixes affecting scores, leaks and crashes (dropped cases
+are listed in the commit message). Committed as e9e2bf3 on local main; not pushed. Next: P5, building the
+private case repo (mining real cases, blind key verification, owner spot-check). Then P7a/P7, whose Claude
+spend needs owner approval.
