@@ -34,8 +34,7 @@ function buildHeaders(profile) {
  * and then arrived at
  * `answerWithRetry` with **no reason at all**, so it was never retried; and a
  * terminal `ENOTFOUND` or `ECONNREFUSED` was recorded in the attempt ledger as
- * `unclassified`, beside genuinely unrecognised failures, in the very table the
- * benchmark exists to read.
+ * `unclassified`, beside genuinely unrecognised failures.
  *
  * Rewording a failure must never reclassify it. The message is this layer's to
  * improve — it is the only one that knows the provider's name and its start

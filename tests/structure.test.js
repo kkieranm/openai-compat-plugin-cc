@@ -2,22 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { MAX_BUDGET_SECONDS } from '../plugins/oai/scripts/lib/http-budgets.mjs';
-import { BENCH_NUMERIC_BOUNDS, NUMERIC_BOUNDS } from '../plugins/oai/scripts/lib/numeric-bounds.mjs';
-import { MIN_REVIEW_RESERVE_TOKENS } from '../plugins/oai/scripts/lib/review-schema.mjs';
+import { NUMERIC_BOUNDS } from '../plugins/oai/scripts/lib/numeric-bounds.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.claude']);
-// Skipped by path rather than by bare name, which would skip any directory
-// called `cases` anywhere in the tree. The benchmark corpus is data, not
-// source: historical blobs kept byte-identical *because* they contain known
-// defects, and running today's guards over them would measure 2026's commits.
-const SKIP_PATHS = new Set(['bench/cases']);
 const SOURCE_EXT = /\.(js|mjs|cjs|ts|jsx|tsx|sh)$/;
 
 /**
@@ -36,9 +30,8 @@ function* sourceFiles(dir) {
   for (const name of readdirSync(dir)) {
     if (SKIP_DIRS.has(name)) continue;
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) {
-      if (!SKIP_PATHS.has(relative(ROOT, p))) yield* sourceFiles(p);
-    } else if (SOURCE_EXT.test(name)) yield p;
+    if (statSync(p).isDirectory()) yield* sourceFiles(p);
+    else if (SOURCE_EXT.test(name)) yield p;
   }
 }
 
@@ -98,8 +91,7 @@ test('tests never spawn a child synchronously', () => {
 // working-tree content of the paths git's index lists, so a local untracked
 // file can neither pass nor fail this; a listed path deleted from the working
 // tree is skipped, and any other unreadable path (a submodule among them) fails
-// the test. The historical fixtures under bench/cases/ keep theirs by design,
-// and .claude/REPO_TRAPS.md, a dated defect log, is excluded.
+// the test. .claude/REPO_TRAPS.md, a dated defect log, is excluded.
 test('no tracked file cites a tracker id or a decision-record number', async () => {
   const git = (...args) => promisify(execFile)('git', args, { cwd: ROOT, maxBuffer: 16e6 });
   let listing, deleted;
@@ -116,7 +108,7 @@ test('no tracked file cites a tracker id or a decision-record number', async () 
   const gone = new Set(deleted.split('\0').filter(Boolean));
   const offenders = [];
   for (const file of files) {
-    if (file.startsWith('bench/cases/') || file === '.claude/REPO_TRAPS.md') continue;
+    if (file === '.claude/REPO_TRAPS.md') continue;
     let text;
     try {
       text = readFileSync(join(ROOT, file), 'utf8');
@@ -174,10 +166,7 @@ test('nothing calls the global fetch — every request goes through http.mjs', (
   // Comments are stripped first, because the modules that replaced fetch have to
   // be able to *say* "fetch()" while explaining why they exist — and a guard
   // that forbids naming the thing it forbids would be edited away rather than
-  // obeyed. Markdown is outside SOURCE_EXT, so prose is unaffected, and
-  // bench/cases is already excluded via SKIP_PATHS: the frozen corpus holds
-  // copies of the old client, byte-identical precisely because they contain
-  // this defect.
+  // obeyed. Markdown is outside SOURCE_EXT, so prose is unaffected.
   const offenders = [];
   for (const file of sourceFiles(ROOT)) {
     if (/\bfetch\s*\(/.test(withoutComments(readFileSync(file, 'utf8')))) offenders.push(relative(ROOT, file));
@@ -194,13 +183,12 @@ test('nothing calls the global fetch — every request goes through http.mjs', (
 // production CLI surface.
 const CLI_ENTRYPOINTS = [
   'plugins/oai/scripts/oai-companion.mjs', // the one file always run directly; no self-invocation guard needed
-  'bench/run.mjs',
   'bench/review-sweep.mjs',
   'bench/recover-sweep.mjs',
   'bench/task-run.mjs',
-  'bench/ttl-challenge.mjs',
-  'bench/compare.mjs',
   'bench/sweep-reproduction.mjs',
+  'bench/review-bench.mjs',
+  'bench/compare-bench.mjs',
 ];
 test('CLI entrypoints use process.exitCode, never process.exit()', () => {
   // Comments are stripped first: this defect class's own explanatory comments
@@ -277,14 +265,13 @@ test('the main-guard check rejects each listed escape form', () => {
   assert.deepEqual(mainGuardProblems(`${guarded}process.argv[1];\n`), ['reads process.argv[1]']);
 });
 
-// Defect class: `node --test` with no path walks the whole repo, so the
-// benchmark corpus — historical source kept deliberately as data — was
-// discovered and its 2026-vintage tests were run against today's tree, failing
-// on imports that no longer exist. The scope in the npm script is what stops
-// that, and it reads as redundant until someone removes it.
-test('the test runner is scoped, so corpus snapshots are not discovered as tests', () => {
+// Defect class: `node --test` with no path walks the whole repo and runs every
+// file named like a test, including one inside a case tree (a fixture's own
+// `after/*.test.js`). The scope in the npm script is what stops that, and it
+// reads as redundant until someone removes it.
+test('the test runner is scoped, so source-shaped data is not discovered as tests', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  assert.match(pkg.scripts.test, /tests\//, 'an unscoped `node --test` would run bench/cases snapshots');
+  assert.match(pkg.scripts.test, /tests\//, 'an unscoped `node --test` would run source-shaped fixtures as tests');
 });
 
 /**
@@ -669,8 +656,8 @@ const SWEEP_RENDER_FILES = [
   'bench/lib/sweep-report.mjs',
   'bench/lib/sweep-health.mjs',
   'bench/lib/sweep-notes.mjs',
-  'bench/lib/compare-report.mjs',
   'bench/lib/sweep-reproduction-report.mjs',
+  'bench/lib/bench-report.mjs',
   // markdown-safe.mjs itself is NOT scanned — its interpolations ARE the sanitiser.
 ];
 
@@ -688,6 +675,28 @@ const SWEEP_RENDER_FILES = [
 // rendered-output tests in tests/sweep-report.test.js and tests/sweep-reproduction.test.js are the
 // backstop.
 const SWEEP_SAFE_EXPRESSIONS = {
+  // bench-report.mjs: every untrusted string reaches the report through safeInline/safeCodeSpan (scanned
+  // here) or through a composition of values wrapped where they are built. The entries below are counts and
+  // formatted numbers, those compositions, and the plain-text lines of a refusal message, which is thrown
+  // to the terminal and never written into the report.
+  'bench/lib/bench-report.mjs': new Set([
+    // counts and formatted numbers
+    'n', 'd', 'files.length', 'files.length - SHOWN_FILES', 'r.rep', 'r.leftOut', 'r.readable', 'r.scored', 'r.falseFindings',
+    'r.byStatus.failed ?? 0', 'uncosted', 'splits', 'unjudged', 'Math.max(...overheads)', 'set.cases.size',
+    'new Set(records.map((r) => r.caseId)).size', 'set.scoredCases(set.fewest)',
+    'frac(r.headline)', 'frac(r.all)', 'fmt(r.timeMedian)', 'fmt(r.timeP90)', 'fmt(r.speed)', 'formatCost(r.costUsd)',
+    "r.uncosted ? '≥ ' : ''", "confounded.has(r.arm) ? ' (harness-confounded)' : ''",
+    "r.kind === 'local' ? `${r.cutShort} of ${r.runs}` : 'not recorded'",
+    "r.kind === 'local' ? `${r.salvaged} of ${r.runs}` : 'not applicable'",
+    // compositions of values wrapped where they are built
+    'name', 'cost', 'unscored', 'why', 'named', "named.join('; ')", "cut.join('; ')", "salvaged.join('; ')",
+    'statusCounts(row.byStatus)',
+    "unconfirmed.map((r) => `\\`${safeCodeSpan(r.arm, '(unnamed)')}\\` ${r.unconfirmed} of ${r.scored}`).join('; ')",
+    "set.ranked.filter((arm) => !set.scoredSet(arm).has(id)).map((arm) => `\\`${safeCodeSpan(arm, '(unnamed)')}\\``).join(', ')",
+    // refusal-message text (plain, not report markdown)
+    's', 'v', 'arm', 'more', 'kept', 'text', 'r.caseId', 'fileName(r.arm)', "files.slice(0, SHOWN_FILES).join(', ')",
+    "[...v].sort().join(', ')", "windows.join(', ')", "shas.join(', ')", "fillers.join(', ')", "drifted.join(', ')", "problems.join('\\n- ')",
+  ]),
   'bench/lib/sweep-report.mjs': new Set([
     'subjectLine(entry)',   // helper: a code span, sha/subject wrapped inside it
     'answeredBy(entry)',    // helper: entry.model wrapped inside it
@@ -711,11 +720,6 @@ const SWEEP_SAFE_EXPRESSIONS = {
     "outages.map(outageLabel).join(', ')", // composition of the wrapped outageLabel
   ]),
   'bench/lib/sweep-notes.mjs': new Set([]),
-  // compare-report.mjs wraps every interpolation in safeInline/displayReason and
-  // composes its table rows by concatenating already-wrapped cells (no ${…}), so
-  // it needs no formatting exceptions — but the entry must exist, or the test's
-  // `SWEEP_SAFE_EXPRESSIONS[rel].has(...)` throws on undefined.
-  'bench/lib/compare-report.mjs': new Set([]),
   // sweep-reproduction-report.mjs emits every untrusted scalar through a safeInline/
   // safeCodeSpan/displayReason ${…} interpolation (scanned here), or through stampLabel,
   // whose own interpolation is a safeCodeSpan code span; the one residual is the matrix
@@ -1188,12 +1192,9 @@ test('the code-span scan reaches every bench renderer that emits a code span', (
   const sites = (rel) => codeSpanInterpolations(readFileSync(join(ROOT, rel), 'utf8'), rel).inSpan.length;
   for (const rel of SWEEP_RENDER_FILES) assert.ok(CODE_SPAN_SCAN_FILES.includes(rel), `${rel} is not scanned`);
   for (const rel of [
-    'bench/lib/report.mjs',
-    'bench/lib/caveats.mjs',
-    'bench/lib/reliability-report.mjs',
-    'bench/lib/compare-report.mjs',
     'bench/lib/sweep-report.mjs',
     'bench/lib/sweep-health.mjs',
+    'bench/lib/bench-report.mjs',
     'bench/lib/sweep-reproduction-report.mjs',
     'bench/task-run.mjs',
   ]) {
@@ -1318,11 +1319,11 @@ test('the code-span scan flags unescaped and prose-escaped values and accepts sa
 // and must be flagged.
 test('the code-span scan flags a double-backtick, prose-position or escaped-quote-span mutant of a real renderer (negative control)', () => {
   const mutants = [
-    ['bench/lib/report.mjs', '| \\`${safeCodeSpan(row.id)}\\`', '| \\`\\`${row.id}\\`\\`'],
+    ['bench/lib/sweep-report.mjs', "- **Repository** \\`${safeCodeSpan(record.repo, '(not recorded)')}\\`", '- **Repository** \\`\\`${record.repo}\\`\\`'],
     ['bench/lib/sweep-report.mjs', '*(answered by \\`${safeCodeSpan(entry.model)}\\`)*', '*(answered by ${safeCodeSpan(entry.model)})*'],
-    ['bench/lib/caveats.mjs', '**\\`--temperature ${safeCodeSpan(temperature, \'0\')}\\` was on**', '**--temperature ${safeCodeSpan(temperature)} was on**'],
+    ['bench/lib/sweep-reproduction-report.mjs', '> ⚠ \\`${safeCodeSpan(caveat.axis)}\\` is unverifiable', '> ⚠ ${safeCodeSpan(caveat.axis)} is unverifiable'],
     // The span written as escaped backticks in quoted strings, around a raw value.
-    ['bench/lib/report.mjs', "`| \\`${safeCodeSpan(row.id)}\\`${row.dropped ? ` +${row.dropped} unlisted` : ''} | ", "'| \\`' + row.id + '\\` |' + ` "],
+    ['bench/lib/sweep-report.mjs', "`\\`${safeCodeSpan(entry.sha).slice(0, 9)}\\` ${safeInline(entry.subject)}`", "'\\`' + entry.sha + '\\` ' + `${safeInline(entry.subject)}`"],
   ];
   for (const [rel, from, to] of mutants) {
     const source = readFileSync(join(ROOT, rel), 'utf8');
@@ -1334,10 +1335,9 @@ test('the code-span scan flags a double-backtick, prose-position or escaped-quot
 });
 
 // ---------------------------------------------------------------------------
-// A non-sampling numeric flag's domain is written once, in `numeric-bounds.mjs`. The commands' parse, the bench's
-// up-front check and the comparison's reading of a recorded value each read that table, so none of
-// them can widen or narrow a flag the others still enforce.
-const NUMERIC_BOUND_READERS = ['plugins/oai/scripts/lib/delegate.mjs', 'bench/run.mjs', 'bench/lib/compare-model.mjs'];
+// A non-sampling numeric flag's domain is written once, in `numeric-bounds.mjs`, and the
+// commands' parse reads that table.
+const NUMERIC_BOUND_READERS = ['plugins/oai/scripts/lib/delegate.mjs'];
 
 test('every non-sampling numeric flag bound is read from the one table in numeric-bounds.mjs, never written out', () => {
   const offenders = [];
@@ -1346,20 +1346,16 @@ test('every non-sampling numeric flag bound is read from the one table in numeri
     for (const match of source.matchAll(/\b(min|max|integer)\s*:/g)) {
       offenders.push(`${rel}: line ${source.slice(0, match.index).split('\n').length}: ${match[0]}`);
     }
-    if (!/\b(BENCH_)?NUMERIC_BOUNDS\b/.test(source)) offenders.push(`${rel}: does not read the bounds table`);
+    if (!/\bNUMERIC_BOUNDS\b/.test(source)) offenders.push(`${rel}: does not read the bounds table`);
   }
   assert.deepEqual(offenders, [], 'a numeric bound is written out at a validator — read it from numeric-bounds.mjs instead');
 });
 
-test('the bounds table holds the domains the commands and the bench document', () => {
+test('the bounds table holds the domains the commands document', () => {
   assert.deepEqual({ ...NUMERIC_BOUNDS.temperature }, { min: 0, max: 2 });
   assert.deepEqual({ ...NUMERIC_BOUNDS.timeout }, { min: 1, max: MAX_BUDGET_SECONDS });
   assert.deepEqual({ ...NUMERIC_BOUNDS['max-seconds'] }, { min: 1, max: MAX_BUDGET_SECONDS });
   assert.deepEqual({ ...NUMERIC_BOUNDS['max-tokens'] }, { integer: true, min: 1 });
-  assert.deepEqual({ ...BENCH_NUMERIC_BOUNDS['max-tokens'] }, { integer: true, min: MIN_REVIEW_RESERVE_TOKENS });
-  for (const flag of Object.keys(NUMERIC_BOUNDS).filter((key) => key !== 'max-tokens')) {
-    assert.equal(BENCH_NUMERIC_BOUNDS[flag], NUMERIC_BOUNDS[flag], `${flag}: the bench's bound is the commands' own`);
-  }
 });
 
 // Without `-z` a git path listing C-quotes a name holding a tab, a newline, a double
@@ -1518,4 +1514,49 @@ test('every show, log, diff and diff-tree argv in source puts `--` after its rev
   );
   for (const key of NOT_A_GIT_ARGV) assert.ok(exempt.has(key), `${key} is listed as not a git argv but no longer appears`);
   assert.deepEqual(offenders, [], "end the revision with '--' before any path");
+});
+
+// bench/ ships in this public repo while the review benchmark's real cases come
+// from private repositories. Only harness code and made-up fixtures may live
+// here: a case or result copied in by hand fails this test before it can be
+// committed. Untracked files count too; gitignored output (bench/results/) does not.
+const BENCH_ALLOWED = [
+  /^bench\/[a-z][a-z-]*\.mjs$/,
+  /^bench\/lib\/[a-z][a-z-]*\.mjs$/,
+  /^bench\/task-cases\/[a-z0-9][a-z0-9-]*\/(case\.json|[a-z0-9-]+\.mjs|(before|after)\/.+)$/,
+  /^bench\/fixtures\/synthetic\/[a-z0-9][a-z0-9-]*\/(case\.json|before\/.+|after\/.+)$/,
+];
+function benchAllowlistProblems(paths, readCase) {
+  const problems = paths.filter((p) => !BENCH_ALLOWED.some((re) => re.test(p))).map((p) => `${p} is not an allowed bench path`);
+  const cases = new Set(paths.filter((x) => /^bench\/fixtures\/synthetic\/[^/]+\/case\.json$/.test(x)));
+  for (const p of paths) {
+    const tree = /^(bench\/fixtures\/synthetic\/[^/]+)\/(before|after)\//.exec(p);
+    if (tree && !cases.has(`${tree[1]}/case.json`)) problems.push(`${p} sits in a fixture directory with no case.json`);
+  }
+  for (const p of cases) {
+    if (readCase(p)?.origin?.repo !== 'synthetic') problems.push(`${p}: a fixture's origin.repo must be "synthetic"`);
+  }
+  return problems;
+}
+
+test('bench/ holds only harness code, task cases and synthetic fixtures', async () => {
+  const { stdout } = await promisify(execFile)('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', 'bench'], { cwd: ROOT, encoding: 'utf8' });
+  const listed = stdout.split('\0').filter((p) => p && existsSync(join(ROOT, p)));
+  assert.ok(listed.length > 0, 'git listed nothing under bench/');
+  assert.deepEqual(benchAllowlistProblems(listed, (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'))), []);
+});
+
+test('the bench allowlist refuses private-looking material (positive control)', () => {
+  const read = () => ({ origin: { repo: 'private-source' } });
+  for (const p of [
+    'bench/cases/x/case.json', 'bench/results.json', 'bench/fixtures/real/a/case.json', 'bench/fixtures/synthetic/a/notes.md', 'bench/lib/data.json',
+    'bench/task-cases/notes.md', 'bench/task-cases/a/notes.md', 'bench/task-cases/a/data/rows.json', 'bench/task-cases/a/case.json.bak', 'bench/task-cases/a/extra/before/x.js',
+  ]) {
+    assert.notDeepEqual(benchAllowlistProblems([p], read), [], p);
+  }
+  assert.match(benchAllowlistProblems(['bench/fixtures/synthetic/a/case.json'], read)[0], /must be "synthetic"/);
+  const synthetic = () => ({ origin: { repo: 'synthetic' } });
+  assert.match(benchAllowlistProblems(['bench/fixtures/synthetic/a/before/x.js'], synthetic)[0], /no case\.json/, 'a fixture tree with no case.json beside it');
+  assert.deepEqual(benchAllowlistProblems(['bench/fixtures/synthetic/a/before/x.js', 'bench/fixtures/synthetic/a/case.json'], synthetic), []);
+  assert.deepEqual(benchAllowlistProblems(['bench/task-cases/a/case.json', 'bench/task-cases/a/witness.mjs', 'bench/task-cases/a/before/x.mjs', 'bench/task-cases/a/after/x.mjs'], synthetic), []);
 });

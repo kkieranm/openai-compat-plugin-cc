@@ -2,7 +2,7 @@
 //
 // Its own suite because it is a different question from the rest of the
 // transport's tests: those ask what the client *does*, these ask what it
-// *says* — which is load-bearing because `bench/run.mjs` keys on the reason
+// *says* — which is load-bearing because a harness reading `--json` keys on the reason
 // string rather than reading prose.
 //
 // The five cases below are the whole truth table, and they exist because this is

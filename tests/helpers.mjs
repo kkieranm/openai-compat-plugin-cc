@@ -315,13 +315,13 @@ export function runCompanion(args, { configPath, env = {}, cwd } = {}) {
  * starting point for every `/oai:review` end-to-end test. Shared so the review
  * suites cannot drift apart on what "a reviewable repo" means.
  */
-export async function reviewScenario(handler, { contextLength = 8192, seed = 'seed\nedited\n' } = {}) {
+export async function reviewScenario(handler, { contextLength = 8192, seed = 'seed\nedited\n', provider = {} } = {}) {
   const dir = await createRepo();
   writeFileSync(join(dir, 'seed.txt'), seed);
   const server = await startFakeServer(handler);
   const { path } = writeConfig({
     defaultProvider: 'local',
-    providers: { local: { baseUrl: server.baseUrl, defaultModel: 'test-model', contextLength } },
+    providers: { local: { baseUrl: server.baseUrl, defaultModel: 'test-model', contextLength, ...provider } },
   });
   return { dir, server, configPath: path };
 }

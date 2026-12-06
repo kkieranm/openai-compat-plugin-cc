@@ -46,11 +46,10 @@ export function reviewSystemPrompt({ structuredOutput = false } = {}) {
 
 // A lens narrows WHAT to look for on one pass, so several passes on one model can
 // decorrelate blind spots instead of only sampling noise. A closed named set, not
-// free-form text: the run records which lens produced each finding, and a
-// comparison can only rank two runs as like-for-like if the lens is drawn from a
-// bounded vocabulary. Each directive is a short focus clause in the same
-// terse-and-negative register as the rules above — it re-weights attention and
-// never restages the reply: the findings-JSON contract is lens-blind.
+// free-form text: the run records which lens produced each finding. Each
+// directive is a short focus clause in the same terse-and-negative register as
+// the rules above — it re-weights attention and never restages the reply: the
+// findings-JSON contract is lens-blind.
 export const LENSES = {
   correctness:
     'Focus this pass on CORRECTNESS: logic errors, wrong results, off-by-one and boundary mistakes, ' +

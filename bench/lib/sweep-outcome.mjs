@@ -161,10 +161,10 @@ function usableReason(stdout) {
  * anything; it is asked before `outcomeFor`, which does a bare `JSON.parse`.
  *
  * **`requestedModel` is deliberately NOT carried as `model`.** `errorReport`
- * emits that field precisely because a failed run produced no report — it is the
- * model that was ASKED, and nothing answered. Carrying it as `model` made the
- * report say "answered by X" about a model that never replied, conflating what
- * was requested with what actually served it. It is kept under its own name so
+ * emits that field because a failed run produced no report — it is the model
+ * that was ASKED, not one that answered. Carrying it as `model` would make the
+ * report say "answered by X" about a model that may never have replied,
+ * conflating what was requested with what actually served it. It is kept under its own name so
  * the record keeps the fact without the renderer being able to mistake it.
  */
 // A model spending its whole reply budget reasoning and never reaching

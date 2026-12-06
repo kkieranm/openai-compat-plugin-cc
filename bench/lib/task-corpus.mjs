@@ -1,12 +1,5 @@
 // Loading the task corpus, and refusing a case that cannot bear evidence.
 //
-// A separate loader from `corpus.mjs` rather than a pluggable one. That file
-// enforces review-specific facts — `defects`, `dropped`, line ranges, review
-// modes, `--commit`/`--file` arguments — and making its validator and scorer
-// injectable would produce a generic-looking API full of domain branches while
-// weakening the validation that is the point of it. `ttl-challenge.mjs` shares
-// `loadCases` only because it deliberately runs the SAME review cases; that is
-// not evidence that review defects and task claims share a schema.
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -44,8 +37,7 @@ function validate(caseDef, dir) {
   }
 
   // The executable witness, and the fixture pair it separates. Without both
-  // trees there is nothing to prove the defect was ever real, which is this
-  // corpus's substitute for the review corpus's anchor-liveness guard.
+  // trees there is nothing to prove the defect was ever real.
   for (const tree of ['before', 'after']) {
     if (!existsSync(join(dir, tree)) || !statSync(join(dir, tree)).isDirectory()) {
       fail(id, `needs a ${tree}/ tree`);

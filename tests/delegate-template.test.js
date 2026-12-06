@@ -80,11 +80,9 @@ async function argv(shell, template, files, model) {
   // `canon` and `root` are the recipe's own containment machinery, stubbed to
   // identity so this suite tests ARGUMENT CONSTRUCTION only.
   //
-  // Nothing anywhere in `tests/` exercises the recipe's containment — not the
-  // boundary check, not `canon`'s `--` argument-injection defence, not its
-  // control-character refusal. That gap is real; it is not closed here,
-  // because widening this suite to cover it would make it a second, worse copy
-  // of a containment test rather than the argument-construction test it is.
+  // The recipe's containment — the boundary check, `canon`'s `--`
+  // argument-injection defence, its control-character refusal — is exercised in
+  // `delegate-containment.test.js`, not here.
   const script = `dir='${dir}'
 template='${template}'
 root=/tmp

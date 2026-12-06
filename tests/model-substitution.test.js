@@ -70,7 +70,7 @@ test('a declared served id is not a substitution, and only for the pair it was d
 });
 
 // The one definition every reader of a declared match calls: the multi-pass
-// agreement, the bench note, sweep provenance and the sweep report's line.
+// agreement, sweep provenance and the sweep report's line.
 test('declaredMatch is true only for a reply under a non-empty declared id that differs from the requested one', () => {
   const requested = 'lmstudio-community/Qwen3.8-27B-MLX-4bit';
   const declared = 'Qwen3.8-27B-MLX-4bit';

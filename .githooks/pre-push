@@ -1,0 +1,53 @@
+#!/bin/sh
+# Refuses a push whose new commits (diffs, merge diffs, binary content, commit
+# messages, author and committer names and emails, non-ASCII path names), the
+# pushed ref names, or annotated tag messages contain any token from the private
+# case repo's denylist, whatever its letter case or encoding (the match is
+# byte-wise, ASCII case-folded). Diffs are scanned raw: textconv and external diff drivers
+# are off, so a driver cannot hide a token. A path holding `"`, `\` or a control
+# character is still C-quoted in diff headers, so a token holding one of those
+# is not matched there. Fails closed: an unreadable or empty denylist, or a git or
+# grep error, refuses the push too.
+denylist=${OAI_LEAK_DENYLIST:-$HOME/Code/review-cases/denylist.txt}
+remote=$1
+if [ ! -r "$denylist" ]; then
+  echo "pre-push: leak denylist $denylist is unreadable (set OAI_LEAK_DENYLIST to its path); refusing the push" >&2
+  exit 1
+fi
+tokens=$(mktemp) || exit 1
+log=$(mktemp) || exit 1
+trap 'rm -f "$tokens" "$log"' EXIT
+# One fixed string per line: CR and surrounding blanks stripped, blank and
+# '#' lines skipped.
+tr -d '\r' <"$denylist" | LC_ALL=C sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | LC_ALL=C grep -a -v -e '^$' -e '^#' >"$tokens"
+if [ ! -s "$tokens" ]; then
+  echo "pre-push: leak denylist $denylist holds no tokens (set OAI_LEAK_DENYLIST to its path); refusing the push" >&2
+  exit 1
+fi
+refused=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case $local_sha in *[!0]*) ;; *) continue ;; esac
+  case $remote_sha in
+    *[!0]*) set -- "$remote_sha..$local_sha" ;;
+    *) set -- "$local_sha" --not --remotes="$remote" ;;
+  esac
+  printf '%s\n%s\n' "$local_ref" "$remote_ref" >"$log"
+  git -c core.quotePath=false -c log.showRoot=true -c diff.noprefix=false log -p --text --no-textconv --no-ext-diff --no-color --diff-merges=first-parent --format='%H%n%an %ae %cn %ce%n%B' "$@" >>"$log"
+  if [ $? -ne 0 ]; then
+    echo "pre-push: cannot read the commits for $local_ref; refusing the push" >&2
+    exit 1
+  fi
+  if [ "$(git cat-file -t "$local_sha")" = tag ]; then
+    git cat-file -p "$local_sha" >>"$log" || exit 1
+  fi
+  hits=$(LC_ALL=C grep -aiF -c -f "$tokens" "$log")
+  if [ $? -gt 1 ]; then
+    echo "pre-push: cannot scan $local_ref against the leak denylist; refusing the push" >&2
+    exit 1
+  fi
+  if [ "$hits" -gt 0 ]; then
+    echo "pre-push: $local_ref carries $hits line(s) matching the leak denylist; refusing the push" >&2
+    refused=1
+  fi
+done
+exit $refused

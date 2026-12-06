@@ -220,13 +220,22 @@ function sharedRequest(profile, plan) {
  * The reply envelope carried on a post-hoc review failure — the subset of a
  * reply `errorReport` reads back: `reasoning`/`content` for its `partial` field
  * and `usage` for its reasoning witness (`reasoningWitness` reads `usage` as a
- * validated number, never serialized raw). One builder for all three throw
+ * validated number, never serialized raw), plus the served `model` and whether
+ * the server named it (`modelReported`) so a failure that follows a reply says
+ * whose reply it was; only `/oai:review`'s command-level catch lifts them into
+ * the failure report. One builder for all three throw
  * branches so a field rides the envelope once rather than being added at each
  * site in lockstep — the drift the witness's own `usage` addition would have
  * risked, silent because a missed site reads an honest-looking `unknown`.
  */
 function replyEnvelope(result) {
-  return { reasoning: result.reasoning, content: result.content, usage: result.usage };
+  return {
+    reasoning: result.reasoning,
+    content: result.content,
+    usage: result.usage,
+    model: result.model,
+    modelReported: result.modelReported,
+  };
 }
 
 /**
@@ -305,9 +314,8 @@ function salvageEmptyFailure(profile, result) {
 
 /**
  * The failure a review reports when its own deadline ends salvage: a
- * `deadline-timeout`, because the configured cap is what stopped the run, and
- * the bench's capped count and the sweep's classifier read that reason as
- * such. Worded from the review's cap (`send.maxMs`), never the follow-up's
+ * `deadline-timeout`, because the configured cap is what stopped the run.
+ * Worded from the review's cap (`send.maxMs`), never the follow-up's
  * SALVAGE_MAX_MS, and naming the original reason, whose partial answer it
  * carries.
  */

@@ -2,9 +2,8 @@
 // unattended, until a wall clock says stop.
 //
 // It drives the REAL CLI as a child process — `review --commit <sha> --json` —
-// exactly as `bench/run.mjs` does, and for the same reason: a harness that
-// reimplemented any of the pipeline would be measuring itself. What it adds is
-// the honest bookkeeping an unwatched run needs, because the failure that
+// because a harness that reimplemented any of the pipeline would be measuring
+// itself. What it adds is the honest bookkeeping an unwatched run needs, because the failure that
 // matters here is silent. On this hardware the model routinely spends its whole
 // shared token budget reasoning and emits nothing, which looks
 // identical to a clean review unless something insists on the difference.
@@ -76,8 +75,8 @@ function readPaths(args, git) {
  * Commits newest-first from `from` (default `HEAD`), each tagged with whether it
  * is eligible.
  *
- * **Pass a full SHA, never a movable ref, when arms must be comparable.** The
- * benchmark runs the same ten commits against several models; enumerating from
+ * **Pass a full SHA, never a movable ref, when arms must be comparable.** A
+ * sweep can review the same commits with several models; enumerating from
  * `HEAD` meant a commit landing between arms silently shifted the window, so two
  * arms reviewed different work and the comparison meant nothing.
  *

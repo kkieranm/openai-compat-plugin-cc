@@ -7,11 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { outcomeFor } from '../bench/lib/outcome.mjs';
-import { scoreRun } from '../bench/lib/score.mjs';
 import { passEnvelope, sumUsage } from '../plugins/oai/scripts/lib/review-report.mjs';
 import { caveatUnion } from '../plugins/oai/scripts/lib/review-passes.mjs';
-import { truncatedRuns } from '../bench/lib/run-buckets.mjs';
-import { attemptRows } from '../bench/lib/attempt-rows.mjs';
 import { LENSES } from '../plugins/oai/scripts/lib/review.mjs';
 import { completionFrames, modelList, reasoningFrames, respondJson, respondStream, reviewScenario as scenario, runCompanion, scriptOf } from './helpers.mjs';
 
@@ -63,7 +60,7 @@ test('--passes 3 unions the passes and counts agreement 3/3', async () => {
   assert.equal(report.findings.length, 1);
   assert.equal(report.findings[0].agreement, 3);
   assert.equal(report.findings[0].readablePasses, 3);
-  // The confirmed shared model rides the top level so a bench substitution check
+  // The confirmed shared model rides the top level so a substitution check
   // stays meaningful; the caveats are present and clean.
   assert.equal(report.model, 'test-model');
   assert.equal(report.salvaged, false);
@@ -153,20 +150,19 @@ test('a non-observation pass keeps its metadata in passes[] without being counte
   // fake server's near-zero timings cannot distinguish it here.)
 });
 
-test('a --passes 3 record scores through the real bench path (not just fields present)', async () => {
-  // The acceptance bar is empirical: `outcomeFor` reads two fields directly then
-  // carries the report opaquely, so "requestedModel/model present" does not prove
-  // the benchmark can score it. This runs the merged envelope through the actual
-  // `outcomeFor` + `scoreRun` the bench uses.
+test('a --passes 3 envelope reads as a clean outcome and carries the unioned finding', async () => {
+  // `outcomeFor` reads two fields directly then carries the report opaquely, so
+  // "requestedModel/model present" does not prove a consumer can read it. This
+  // runs the merged envelope through the actual `outcomeFor` a harness uses.
   const { dir, server, configPath } = await scenario(streams(clean), { contextLength: 131_072 });
   const result = await runCompanion(['review', '--passes', '3', '--json'], { configPath, cwd: dir });
   await server.close();
 
   const { report, error } = outcomeFor(result.stdout, false);
   assert.equal(error, undefined, 'the merged envelope is not read as a model substitution');
-  const scored = scoreRun(report.findings, [{ id: 'D1', file: 'seed.txt', anchor: 'edited', lines: [1, 3] }]);
-  assert.equal(scored.matched.length, 1, 'the unioned finding anchor-matches the catalogued defect');
-  assert.equal(scored.matched[0].via, 'anchor');
+  assert.equal(report.findings.length, 1, 'three agreeing passes union to one finding');
+  assert.equal(report.findings[0].file, 'seed.txt');
+  assert.match(report.findings[0].evidence, /edited/);
 });
 
 test('the merged --json envelope carries every single-pass top-level key a consumer reads', async () => {
@@ -192,11 +188,10 @@ test('the merged --json envelope carries every single-pass top-level key a consu
   // has no union summary by design. `attempts` and `finishReason` are not here: the
   // merged SUCCESS envelope carries both at top level (attempts = the whole-run
   // aggregate over all passes; finishReason = the union truncation signal), because
-  // a multi-pass bench record's WHOLE-RUN reliability (bench/lib/attempt-rows.mjs
-  // everyAttempt) and truncation (run-buckets.mjs truncatedRuns) read TOP-LEVEL
-  // report.attempts/report.finishReason, and the bench forwards --passes.
-  // `retried` STAYS per-pass-only: no bench/ code reads report.retried
-  // (single-pass retried is a per-pass request-count derivation). The rest —
+  // a multi-pass record's whole-run reliability and truncation are read from the
+  // top-level report.attempts/report.finishReason.
+  // `retried` STAYS per-pass-only (single-pass retried is a per-pass
+  // request-count derivation). The rest —
   // `raw`/`analysisLength`/`analysisCap`/`estimatedTokens`/`contextNote`/`prefillMs`/
   // `generationMs`/`salvageTrim` — are per-reply diagnostics.
   const PER_PASS_ONLY = new Set([
@@ -207,12 +202,11 @@ test('the merged --json envelope carries every single-pass top-level key a consu
   assert.deepEqual(missing, [], `merged envelope drops consumer key(s): ${missing.join(', ')}`);
 });
 
-test('the merged SUCCESS envelope carries a whole-run attempts aggregate the bench reliability reader consumes', async () => {
+test('the merged SUCCESS envelope carries a whole-run attempts aggregate', async () => {
   // A multi-pass success record's whole-run reliability reads TOP-LEVEL
-  // `report.attempts` (bench/lib/attempt-rows.mjs everyAttempt). Aggregate over ALL
-  // passes, so two clean passes contribute two answered attempts. Dropping
-  // the aggregate (or scoping it to one pass) reds `report.attempts.length` and the
-  // consumer's `total`.
+  // `report.attempts`. Aggregate over ALL passes, so two clean passes
+  // contribute two answered attempts. Dropping the aggregate (or scoping it to
+  // one pass) reds `report.attempts.length`.
   const { dir, server, configPath } = await scenario(streams(clean), { contextLength: 131_072 });
   const result = await runCompanion(['review', '--passes', '2', '--json'], { configPath, cwd: dir });
   await server.close();
@@ -222,13 +216,7 @@ test('the merged SUCCESS envelope carries a whole-run attempts aggregate the ben
   assert.ok(Array.isArray(report.attempts), 'attempts is a top-level array on the merged success envelope');
   assert.equal(report.attempts.length, 2, 'one answered attempt per pass, aggregated over both');
   assert.ok(report.attempts.every((a) => a.outcome === 'answered'));
-  // The bench consumer reads it end to end: two answered attempts, none failed.
-  const rows = attemptRows([{ caseDef: { id: 'seed' }, runs: [{ report }] }]);
-  assert.equal(rows.total, 2);
-  assert.equal(rows.answered, 2);
-  assert.equal(rows.failed, 0);
-  // And it is not truncated for the bench truncation reader.
-  assert.deepEqual(truncatedRuns([{ report }]), []);
+  assert.equal(report.attempts.filter((a) => a.outcome !== 'answered').length, 0, 'none failed');
 });
 
 test('a PARSE-NULL truncated pass flips the union finishReason — over every result-bearing pass, not just readable', async () => {
@@ -242,7 +230,7 @@ test('a PARSE-NULL truncated pass flips the union finishReason — over every re
   //
   // Changing reportPasses's `passes.some(...)` to `readable.some(...)`
   // reds this — the truncated pass is not in `readable`, so finishReason reads
-  // null and the bench misclassifies the record as scored rather than truncated.
+  // null and a consumer misclassifies the record as complete rather than truncated.
   let seen = 0;
   const handler = (request, response) => {
     if (!request.url.endsWith('/chat/completions')) return respondJson(response, modelList('test-model'));
@@ -261,9 +249,6 @@ test('a PARSE-NULL truncated pass flips the union finishReason — over every re
   assert.equal(report.kind, 'multi-pass-review');
   assert.equal(report.readablePasses, 1, 'the truncated parse-null pass is NOT readable');
   assert.equal(report.finishReason, 'length', 'a result-bearing parse-null length pass flips the union');
-  // The bench truncation reader classifies the whole multi-pass record as
-  // truncated off the top-level signal — the consumer proof.
-  assert.equal(truncatedRuns([{ report }]).length, 1);
 });
 
 test('the merged usage preserves reasoning_tokens and the top-level reasoning witness reads it', async () => {

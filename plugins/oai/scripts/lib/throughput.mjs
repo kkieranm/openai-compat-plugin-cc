@@ -65,12 +65,11 @@
  * docstring above reasoned its way up to and then stopped short of: `timings()`
  * rounds to whole milliseconds, so a 1 ms window carries ±50% quantisation error
  * and a server that buffers its SSE output and flushes the whole reply in one or
- * two writes produces a five-digit rate rendered as a measurement — and in the
- * bench it becomes the *upper endpoint* of the case's range with no coverage
- * suffix to warn anyone. At 50 ms the same rounding is under 2%, which is the
- * justification for the number: it is a resolution floor, not a plausibility
- * one. Below it there was no observable generation window, which is the same
- * situation the non-streamed path already reports as null.
+ * two writes produces a five-digit rate rendered as a measurement. At 50 ms
+ * the same rounding is under 2%, which is the justification for the number: it
+ * is a resolution floor, not a plausibility one. Below it there was no
+ * observable generation window, which is the same situation the non-streamed
+ * path already reports as null.
  */
 const MIN_GENERATION_MS = 50;
 

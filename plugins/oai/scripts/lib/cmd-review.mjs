@@ -196,7 +196,7 @@ async function reviewFlow(options, instructions, terminated, sampling, onTarget)
   const runContext = buildRunContext({ contextLength, contextSource, detectedWindow }, { sampling, temperature: numeric.temperature });
   // Attached to anything thrown from here on. The model is usually resolved from
   // providers.json rather than passed as a flag, so a caller reading the failure
-  // envelope — the benchmark's reliability table — could not otherwise say which
+  // envelope — the sweep's outcome reader — could not otherwise say which
   // model an all-failed run had asked for, and bucketed every one as "unknown";
   // the run context is here for the same reason — a reasoning runaway thrown by
   // the report stage is interpretable only with the window on its record. The
@@ -206,7 +206,7 @@ async function reviewFlow(options, instructions, terminated, sampling, onTarget)
     attachRunContext(Object.assign(noteCauses(error), {
       requestedModel: error.requestedModel ?? model,
       declaredServedModel: error.declaredServedModel ?? declaredServedModel(profile, model),
-    }), runContext);
+    }, servedIdentity(error)), runContext);
 
   // The WHOLE post-resolution body under one catch — `reviewPlan` INCLUDED, since
   // its `reserveFor` refuses a too-small `--max-tokens`: a review that fails there
@@ -289,6 +289,20 @@ async function reviewFlow(options, instructions, terminated, sampling, onTarget)
   } catch (error) {
     throw named(error);
   }
+}
+
+/**
+ * The served model id a failure carries, lifted for the failure envelope: the
+ * error's own `model` first, else the reply or accumulator on `error.answer`.
+ * Empty when the failure carries none (it happened before any reply), so a
+ * pre-reply failure never gains a served id.
+ */
+function servedIdentity(error) {
+  const own = typeof error.model === 'string' && error.model !== '';
+  const model = own ? error.model : error.answer?.model;
+  if (typeof model !== 'string' || model === '') return {};
+  const reported = own ? error.modelReported : error.answer?.modelReported;
+  return { model, modelReported: typeof reported === 'boolean' ? reported : true };
 }
 
 /**

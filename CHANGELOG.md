@@ -7,6 +7,20 @@ All notable changes to this project are documented here, loosely following the
 
 ### Added
 
+- A new review benchmark (`bench/review-bench.mjs`, reported by `bench/compare-bench.mjs`) scores local
+  and Claude models on the same cases. Every model is handed the one request the companion builds for a
+  case, captured at a fixed window (messages, plus a token reserve that Claude models cannot set); a local run that sends
+  anything else, or retries, is reported but not scored, and one whose first reply failed model-side and
+  was salvaged by a follow-up is recorded but not ranked. Claude models run through `claude -p` with tools and every
+  customisation off, each gated first on the CLI adding only a small fixed block to that input. Two blind
+  judges (Opus and Sonnet) must agree before a finding counts; their splits wait for an owner ruling. The
+  headline counts only defects a later fix commit proved real. The report ranks on the cases every ranked
+  model has a scored run of (`--exclude` drops an arm) and refuses to rank records or judge verdicts made
+  on a different window, plugin commit, uncommitted plugin code, canonical input or Claude CLI version
+  (`--allow-dirty` runs on uncommitted code, but those records can never be ranked). Cases and results must live outside
+  this repository: the bench refuses a path inside it, and `.githooks/pre-push` refuses a push carrying a
+  token from the private case repository's denylist (enable it per clone with `git config core.hooksPath
+  .githooks`; both drivers refuse to start without it).
 - Splash is documented, with a profile on port 18084 since its default port is oMLX's; the existing
   `/v1/models` `max_model_len` detection reads its window.
 - MTPLX is supported, with its context window detected from `/health`'s `execution_window`: the window
@@ -17,22 +31,17 @@ All notable changes to this project are documented here, loosely following the
 - A provider in `providers.json` can declare `servedModelIds`, mapping a requested model id to the id its
   server reports in replies — for Unsloth Studio, which lists `lmstudio-community/Qwen3.8-27B-MLX-4bit`
   and answers as `Qwen3.8-27B-MLX-4bit`. A reply under the declared id is no longer reported as a
-  substitution by `/oai:task`, `/oai:review`, `/oai:result` or the benchmark; every other pair is still
+  substitution by `/oai:task`, `/oai:review` or `/oai:result`; every other pair is still
   compared exactly. The declaration is the operator's assertion, not a check: `--json` carries it as
   `declaredServedModel`, the `/oai:task`, `/oai:review` and `/oai:result` footers show such a reply as
-  `model: <served> (declared for <requested>)`, the benchmark report names each pairing a scored run
-  relied on, the review sweep's report names each pairing an entry was accepted under, and the sweep
-  reproduction reader (`bench/sweep-reproduction.mjs`) counts a run accepted that way as
-  provenance-unverified.
+  `model: <served> (declared for <requested>)`, the review sweep's report names each pairing an entry was
+  accepted under, and the sweep reproduction reader (`bench/sweep-reproduction.mjs`) counts a run
+  accepted that way as provenance-unverified.
 - `/oai:task` and `/oai:review` take `--enable-thinking true|false`, sent as the chat template's thinking
   switch (`chat_template_kwargs.enable_thinking`). Checked with Qwen3.8-27B (MLX 4-bit): `false` turned
   thinking off on oMLX, vMLX and Unsloth Studio; on LM Studio `true` did not make the model think, and
   there it thought when `--reasoning-effort` was sent and not otherwise. The `--json` envelope records the
   switch as requested, not as honoured: whether a reply reasoned is still read off the reply.
-- `npm run bench` accepts `/oai:review`'s sampling and reasoning flags — `--reasoning-effort`, `--top-p`,
-  `--top-k`, `--min-p`, `--presence-penalty`, `--enable-thinking` — forwards them to every review, states
-  each one set in the report, and declines to rank two runs that differ in any of them. Unset, each server
-  uses its own defaults, which may differ from server to server.
 - The context window is now detected on vMLX, from the prompt cap it enforces, so the size check works
   there without a `contextLength` in the config. The window is read only while vMLX has a model
   loaded, so checking it does not wake a sleeping vMLX into reloading its model (for a `baseUrl` at
@@ -40,8 +49,9 @@ All notable changes to this project are documented here, loosely following the
   identifies vMLX, while an unidentified `/health`, or a 401/403 for `/v1/models` without the query,
   sends `/v1/models` with it, which can wake the model). A cap set with `--max-prompt-tokens` above
   the model's own context is taken as given; set `contextLength` in that case.
-- A failed review's `--json` envelope reports `salvaged`, which request's reply the review could not use, and
-  `multiPass: true` when its cause fields are ORed across passes.
+- A failed review's `--json` envelope reports `salvaged`, which request's reply the review could not use,
+  `multiPass: true` when its cause fields are ORed across passes, and `model` and `modelReported`, the served
+  id of the reply a single-pass review's failure followed (`null` otherwise).
 - A multi-pass review's findings carry `severities`, one per pass that flagged the location, and the text tag
   lists them when they differ. A readable pass's line names that pass's own caveats, where the union's notes
   say only "in at least one pass".
@@ -66,6 +76,12 @@ All notable changes to this project are documented here, loosely following the
   server refuses as too large (`request-too-large`) now ends salvage — no larger, untrimmed follow-up is
   sent after it — and the review reports its original failure, with the refusal kept in the attempt
   record.
+
+### Removed
+
+- The previous review benchmark (`bench/run.mjs`, `bench/compare.mjs`, its ten cases under `bench/cases/`
+  and the `bench` / `bench:compare` npm scripts) and the TTL challenge harness. The review sweep and the
+  task benchmark are unchanged.
 
 ### Fixed
 
@@ -176,9 +192,6 @@ All notable changes to this project are documented here, loosely following the
   disagreed with the diff, with empty file bodies, and an empty value is refused instead of falling
   through to uncommitted work. The review notes also now stay true of an untracked file, an added file,
   a gitlink and a mixed target.
-- A bench report can no longer lose text between two blank values: an empty code span's backticks
-  paired with the next one on the line, swallowing what lay between. A blank value now prints `(none)`
-  or the site's own wording, or leaves the attribution out.
 - The review prompt no longer calls a file's body "current": on `--commit`, `--base` and `--staged` it is the
   file after the reviewed change, not the working tree. A sweep's hunks-only note drops its hedge about files
   no commit review can send.
@@ -214,19 +227,13 @@ All notable changes to this project are documented here, loosely following the
   bullet. Bare URLs in model text can still render as links under a linkify renderer.
 - A multi-pass review whose passes all failed no longer says every pass returned an unreadable reply;
   the terminal error is classified from the first pass alone, and later passes may have thrown, so the
-  message now says none produced readable findings and that the first pass's reply was unreadable. A
-  stray newline in the bench's `--lens` or `--passes` no longer splits the report's heading, which now
-  shows the validated values.
+  message now says none produced readable findings and that the first pass's reply was unreadable.
 - A review that ran out of tokens, or answered with reasoning alone, after the conservative non-ASCII
   count cut its reply budget no longer suggests raising `--max-tokens`, which could not have been sent.
   On a salvaged review, the reserve note says it was the review request's budget that was cut, without
   claiming the answer had less room.
 - `/oai:review`'s hunks-only note now says the model saw only the diff hunks for the diff-covered
   changed files: files no diff covers, such as untracked ones, are still sent whole.
-- The bench report no longer lets a provider, a model id or a model's finding text inject Markdown into
-  its heading or its unmatched-findings list: those values render as code spans, and a value that is not
-  a string no longer crashes the render. A failed run's stderr renders as a code block, so server text
-  echoed into it can no longer render as links, HTML or headings.
 - A failed `/oai:review` now says when the conservative non-ASCII count shaped the request it sent — as
   notes on stderr and as cause fields in `--json` — and a multi-pass report names it on a failed pass's
   own line. A salvage follow-up that runs out of tokens is now named as such, without suggesting
@@ -249,29 +256,20 @@ All notable changes to this project are documented here, loosely following the
   `request-too-large` rather than none, and each attempt record carries the `maxTokens` it asked for;
   the review sweep therefore no longer counts a commit refused with a 413 toward stopping the night
   as a server outage.
-- The benchmark's warm-up request now carries the run's `--temperature` and sampling flags, so the model
-  is warmed with the settings its cases are sent with; it keeps its own 16-token reply cap.
-- `npm run bench:compare` reads `--temperature`, `--timeout`, `--max-seconds`, `--max-tokens`,
-  `--max-attempts` and `--passes` as the bench validated them, so `--temperature ' '` ranks with
-  `--temperature 0`, and a value the bench would refuse keeps two records from ranking.
-- `bench/run.mjs` and `bench/task-run.mjs` refuse a word that is not a flag, as the review sweep does,
+- `bench/task-run.mjs` refuses a word that is not a flag, as the review sweep does,
   instead of running every case with the flags after it ignored.
-- The benchmark, comparison and review-sweep reports print a model id, path or other value inside a code
-  span as written — `qwen3_coder` no longer reads `qwen3.coder` — and replace a backtick, `|` or line
-  break in it, so the value cannot end the span or split a table row. The benchmark's case column and
-  failure-count tables, and the task benchmark's model column (now a code span) and case column (now
-  escaped as prose), printed such values unescaped before.
-- `npm run bench -- --temperature=` (an empty value, accepted as 0) no longer makes every review fail: the bench
-  forwards `--max-tokens`, `--temperature` and the sampling flags as one `--flag=value` argument each,
-  which the review's parser does not drop.
+- The review-sweep report prints a model id, path or other value inside a code span as written —
+  `qwen3_coder` no longer reads `qwen3.coder` — and replaces a backtick, `|` or line break in it, so the
+  value cannot end the span or split a table row. The task benchmark's model column (now a code span) and
+  case column (now escaped as prose) printed such values unescaped before.
 - `/oai:review` now says when the conservative count of non-ASCII text shaped an admitted review: when
   the diff-covered changed files went as diff hunks only although a typical count of the non-ASCII
   text would have fitted, and when the reply budget was cut materially further than a typical count
   would have cut it. Both appear as notes in the text report and as `skippedConservativeCount` and
   `conservativeReserveCut` in `--json`, including multi-pass runs. What is sent is unchanged.
-- The benchmark drivers (`bench/run.mjs`, `compare.mjs`, `review-sweep.mjs` and the rest) now run
-  when invoked through a path that contains a symlink, such as `node /tmp/<checkout>/bench/run.mjs` on
-  macOS; all but `task-run.mjs` previously exited 0 having done nothing.
+- The bench drivers (`review-sweep.mjs` and the rest) now run when invoked through a path that contains
+  a symlink, such as `node /tmp/<checkout>/bench/review-sweep.mjs` on macOS; all but `task-run.mjs`
+  previously exited 0 having done nothing.
 
 ## 0.1.1
 

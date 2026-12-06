@@ -1,11 +1,7 @@
 // What a finished child process counts as.
 //
-// This file reads a completed run's stdout and decides what it *means*, while
-// `run.mjs` owns spawning it and the temp repo it ran in. Neither knows
-// anything about the corpus, the table, or the filesystem.
-//
-// Distinct from `run-buckets.mjs`, which classifies a run once it exists. This
-// file is what produces the record that file then sorts.
+// This file reads a completed run's stdout and decides what it *means*. It
+// knows nothing about how runs are tabulated or where they are stored.
 import { substitution } from '../../plugins/oai/scripts/lib/model-identity.mjs';
 
 /**
@@ -31,19 +27,6 @@ export function reasonFrom(stdout) {
   return failureEnvelope(stdout)?.reason ?? null;
 }
 
-/**
- * The physical attempts a FAILED run made, off the same envelope.
- *
- * Read here rather than left to `errorReport` alone, because the harness's
- * failure path keeps only `reason` and the prose — so a record emitted by the
- * command would have been dropped on the floor by its own reader. A run whose
- * every attempt died is the run carrying the most reliability evidence, and this
- * is where it was being thrown away.
- */
-export function attemptsFrom(stdout) {
-  return failureEnvelope(stdout)?.attempts ?? null;
-}
-
 /** Which model a FAILED run asked for, where the command got far enough to know. */
 export function requestedModelFrom(stdout) {
   return failureEnvelope(stdout)?.requestedModel ?? null;
@@ -62,9 +45,8 @@ export function partialFrom(stdout) {
  * The server config a FAILED run resolved, off the same envelope —
  * one reader for all four fields rather than parsing the envelope four times.
  *
- * Carried here because `failedRun`/`failure` build a narrow record from the
- * envelope, not the whole of it, so a field left unread is a field the failure
- * record drops.
+ * Carried here because a failure record is built narrow from the envelope,
+ * not the whole of it, so a field left unread is a field that record drops.
  */
 export function runContextFrom(stdout) {
   return pickRunContext(failureEnvelope(stdout));
@@ -106,13 +88,9 @@ function failureEnvelope(stdout) {
  * reader takes this table to rule out.
  *
  * Deliberately not the same call as a truncated run. A cut run is this model
- * measured incompletely, and those are scored anyway because discarding them
- * cost half the corpus. This one is a *different model* measured
- * correctly: the number is not uncertain, it is mislabelled, and no amount of
- * sampling fixes a wrong label.
- *
- * This decides what a completed run counts as, while `reviewOnce` owns the
- * subprocess and the temp repo.
+ * measured incompletely, and those are counted anyway. This one is a
+ * *different model* measured correctly: the number is not uncertain, it is
+ * mislabelled, and no amount of sampling fixes a wrong label.
  */
 export function outcomeFor(stdout, diffOnly) {
   const report = JSON.parse(stdout);

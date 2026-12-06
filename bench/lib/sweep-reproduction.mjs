@@ -34,8 +34,7 @@ import { REVIEWED } from './sweep-outcome.mjs';
 import { UserError } from '../../plugins/oai/scripts/lib/errors.mjs';
 import { declaredMatch } from '../../plugins/oai/scripts/lib/model-identity.mjs';
 
-// The two shapes an axis value takes, mirroring `compare-model.mjs`'s own
-// known/unknown machinery: a proven value that two runs can be equated on, or an
+// The two shapes an axis value takes: a proven value that two runs can be equated on, or an
 // unknown that fails closed. `unknown` carries WHY, which the report discloses.
 const known = (value) => ({ state: 'known', value });
 const unknown = (reason) => ({ state: 'unknown', reason });

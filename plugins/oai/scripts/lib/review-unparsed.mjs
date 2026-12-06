@@ -75,6 +75,11 @@ export function unparsedReply(result, context) {
     // much. Read only as a validated number by `reasoningWitness`, never
     // serialized raw, so it cannot reach the persisted envelope as a foreign shape.
     failure.usage = result.usage;
+    // Whose reply ran out, so a caller scoring the run can tell a substitute's
+    // truncation from the requested model's. Carried on the error itself rather
+    // than as `answer`, which `errorReport` would persist as a partial.
+    failure.model = result.model;
+    failure.modelReported = result.modelReported;
     throw withLedger(withReviewCauses(failure, context), ledger);
   }
 
@@ -103,6 +108,8 @@ export function unparsedReply(result, context) {
   try {
     return requireAnswer(result, profile).trim();
   } catch (error) {
+    error.model = result.model;
+    error.modelReported = result.modelReported;
     throw withLedger(withReviewCauses(error, context), ledger);
   }
 }

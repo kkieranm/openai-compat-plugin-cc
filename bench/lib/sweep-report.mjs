@@ -464,7 +464,7 @@ export function renderSweep(record) {
  * Deliberately not `bench/lib/record.mjs` `persist`, which hardcodes
  * `<root>/bench/results` — this harness takes `--out-dir` so its own tests never
  * write into the real results directory, and widening `persist` would change a
- * path three other harnesses depend on.
+ * path the task benchmark's results depend on.
  */
 export function writeSweep(outDir, stamp, record) {
   mkdirSync(outDir, { recursive: true });

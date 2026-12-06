@@ -44,9 +44,15 @@ Key modules under `plugins/oai/scripts/lib/`:
   concurrency design is a SQLite transaction, not a file protocol: one job runs at a time, the rest
   queue. Requires `node:sqlite` (see the footgun on Node versions below).
 
-`bench/` scores `/oai:review` against committed snapshots of real project history; `bench/cases/`
-holds those historical before/after trees as fixtures. `npm run bench` is opt-in and needs a real
-model server.
+`bench/` holds the opt-in harnesses that need a real model server: the overnight review sweep
+(`review-sweep.mjs`, with `recover-sweep.mjs` and `sweep-reproduction.mjs` reading its ledgers) and the
+task benchmark (`task-run.mjs`, cases under `bench/task-cases/`). The review benchmark
+(`review-bench.mjs`, judged and reported by `compare-bench.mjs`) hands every model the canonical request
+`capture-server.mjs` records from the real companion; its cases and results live outside this repo
+(`path-guard.mjs`), and `.githooks/pre-push` refuses a push carrying any token from the private case
+repo's denylist (`~/Code/review-cases/denylist.txt`, or the file `OAI_LEAK_DENYLIST` names) — enable it per
+clone with `git config core.hooksPath .githooks` (`review-bench` and `compare-bench` refuse to start
+without it).
 
 ## Settled product decisions
 
@@ -59,8 +65,9 @@ model server.
 - **Test:** `npm test` (`node --test` over `tests/**/*.test.js`). The `tests/**/*.test.js` scope is
   load-bearing — see the footgun below. Requires `zsh` on PATH: `tests/delegate-containment.test.js`
   runs the delegate recipes under zsh, the shell they meet in practice.
-- **Benchmark the reviewer:** `npm run bench` (opt-in, needs a real model).
-- **Compare benchmark runs:** `npm run bench:compare`.
+- **Review benchmark:** `node bench/review-bench.mjs --cases DIR --out DIR --local PROVIDER:MODEL --claude MODEL`,
+  then `node bench/compare-bench.mjs --cases DIR --out DIR` (opt-in, needs a real model and the Claude CLI;
+  both refuse to start until `git config core.hooksPath .githooks` is set).
 - **Overnight review sweep:** `npm run review-sweep -- --minutes N` (opt-in, needs a real model).
 - **Load the plugin in a scratch session:** `claude --plugin-dir plugins/oai -p "/oai:setup"` (from
   the repo root).
@@ -69,8 +76,8 @@ model server.
 
 - **The shell cwd resets between separate Bash calls** — use absolute paths, or chain with
   `cd x && …` in one command.
-- **`node --test` with no path walks the whole repo**, discovering source-shaped *data* (e.g. the
-  historical test files under `bench/cases/`) as tests. The `tests/**/*.test.js` scope prevents this;
+- **`node --test` with no path walks the whole repo**, running any file named like a test, including
+  one inside a benchmark case tree (a case's `before/` or `after/` holding a `*.test.js`). The `tests/**/*.test.js` scope prevents this;
   a test asserts the scope survives. Recent Node also rejects a bare directory (`node --test tests/`).
 - **Never `spawnSync` in a test that talks to the in-process fake server** — the sync spawn blocks the
   event loop, the server never answers, and the run hangs until the client timeout. `tests/helpers.mjs`

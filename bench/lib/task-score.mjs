@@ -1,16 +1,13 @@
 // What a task answer DEMONSTRATED, decided before any numbers arrive.
 //
-// Pure and I/O-free on purpose, the way `ttl-verdict.mjs` is: the reading of a
-// result is fixed and unit-tested first, so a sweep cannot be interpreted to
-// taste afterwards.
+// Pure and I/O-free on purpose: the reading of a result is fixed and
+// unit-tested first, so a sweep cannot be interpreted to taste afterwards.
 //
-// **This scorer does not read prose in the sense the review scorer refuses to.**
-// `bench/lib/score.mjs` says "Nothing here reads a finding's prose" and means it
-// matches structure — a quoted anchor, a line range. A task answer has no
-// structure to match, so this matches DECLARED MARKERS instead: strings a case
-// author committed to in advance, grouped by what naming them demonstrates.
-// That is weaker than an anchor and the difference is stated rather than hidden:
-// see `MARKER_LIMITS` below, which the report is required to print.
+// A task answer has no structure to match — no quoted anchor, no line range — so
+// this matches DECLARED MARKERS: strings a case author committed to in advance,
+// grouped by what naming them demonstrates. That is weaker than an anchor and the
+// difference is stated rather than hidden: see `MARKER_LIMITS` below, which the
+// report is required to print.
 
 /**
  * What a marker match does and does not establish, in one place because every
@@ -23,8 +20,7 @@ export const MARKER_LIMITS = [
   'A marker match shows the answer NAMED something, never that it understood it. Vocabulary is ' +
     'evidence, not comprehension.',
   'A miss is not proof of absence: an answer that describes a claim in words the case did not ' +
-    'anticipate scores as a miss. This scorer therefore UNDERCOUNTS, in the same direction as the ' +
-    'review scorer\'s anchor matching and for the same reason.',
+    'anticipate scores as a miss. This scorer therefore UNDERCOUNTS.',
   'A claim profile is not the Stage 2 gate. The gate asks whether Claude verifying an artifact costs ' +
     'less than Claude doing the work, which is an economic comparison this scorer does not make.',
 ];

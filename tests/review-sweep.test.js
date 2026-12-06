@@ -361,7 +361,7 @@ test('a short id a commit shares with a blob pins the commit, through real git',
 test('a path is included only on a real segment boundary, not a shared prefix', () => {
   const found = enumerateCommits(
     { include: ['bench'], maxCommits: 5, scanLimit: 10 },
-    gitStub(['c1', 'c2'], { c1: ['benchmarks/notes.md'], c2: ['bench/run.mjs'] }),
+    gitStub(['c1', 'c2'], { c1: ['benchmarks/notes.md'], c2: ['bench/other.mjs'] }),
   );
   assert.deepEqual(found.map((commit) => commit.eligible), [false, true]);
 });

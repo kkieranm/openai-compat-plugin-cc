@@ -1,11 +1,11 @@
 // `/oai:task --json`: one run as one object, and the refusals it must keep.
 //
 // The envelope exists so a harness can drive the real command instead of parsing
-// its prose — `bench/run.mjs` states why for the review side: a harness that
-// reimplemented the request would measure a reimplementation and report the
-// number as the command's. These tests pin the two things that make the envelope
-// trustworthy rather than merely present: that every caveat the text rendering
-// carries is in it, and that a run with nothing to say still fails.
+// its prose, because a harness that reimplemented the request would measure a
+// reimplementation and report the number as the command's. These tests pin the
+// two things that make the envelope trustworthy rather than merely present: that
+// every caveat the text rendering carries is in it, and that a run with nothing
+// to say still fails.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { completion, modelList, respondJson, runCompanion, startFakeServer, writeConfig } from './helpers.mjs';

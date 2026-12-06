@@ -90,8 +90,7 @@ elsewhere.
 
 `servedModelIds` is for a server whose replies name a model under a different id than the one it
 lists. Unsloth Studio, for example, lists `lmstudio-community/Qwen3.8-27B-MLX-4bit` but every reply
-reports `Qwen3.8-27B-MLX-4bit`, so each run is reported as a substitution (and the benchmark excludes
-it). Map the requested id to the id the server reports:
+reports `Qwen3.8-27B-MLX-4bit`, so each run is reported as a substitution. Map the requested id to the id the server reports:
 
 ```json
 "unsloth": {
@@ -105,7 +104,7 @@ pair is still compared exactly. The mapping is your assertion that the two ids a
 not proof of it — nothing the plugin can query confirms it — so `--json` records it as
 `declaredServedModel` beside `requestedModel` and `model`, the `/oai:task`, `/oai:review` and
 `/oai:result` footers show such a reply as `model: <served> (declared for <requested>)`, the
-benchmark and review-sweep reports name each pairing a scored run or sweep entry relied on, and the
+review-sweep reports name each pairing a sweep entry relied on, and the
 sweep reproduction reader discloses such a run as provenance-unverifiable. Declare only an id the
 server does not also list as a model of its own: if it does, a real swap to that model would be
 accepted as the requested one. The declaration describes the provider's own endpoint: it does not
@@ -264,6 +263,63 @@ npm test    # network-free; runs against an in-process fake OpenAI-compatible se
 
 The test suite requires `zsh` on `PATH`. See [`CLAUDE.md`](CLAUDE.md) for architecture and conventions,
 and [`CHANGELOG.md`](CHANGELOG.md) for shipped capabilities.
+
+### Review benchmark
+
+`bench/review-bench.mjs` scores `/oai:review` on local models and Claude models side by side. Every
+model is handed the same request: the companion's review prompt for each case, captured once at a
+fixed context window (61,696 tokens by default). Local models get it through the real companion;
+Claude models get it through `claude -p` with settings, tools, MCP and slash commands switched off,
+after a gate confirms the CLI adds only a small fixed block to the input.
+
+```sh
+node bench/review-bench.mjs --cases ~/cases --out ~/results/run1 \
+  --local lmstudio:qwen/qwen3.6-35b-a3b --claude claude-sonnet-5-5 --reps 3 --claude-budget 20
+node bench/compare-bench.mjs --cases ~/cases --out ~/results/run1
+```
+
+`--local PROVIDER:MODEL[@EFFORT]` and `--claude MODEL[@EFFORT]` read `@EFFORT` only for `none`,
+`minimal`, `low`, `medium`, `high`, `xhigh` and `max`; any other `@` suffix is part of the model id
+(`lmstudio:qwen/qwen3.6-27b@4bit` names that model at the server's default effort), and
+`lmstudio:qwen/qwen3.6-27b@4bit@high` gives both. A `--claude` arm takes only `low`, `medium`, `high`,
+`xhigh` and `max`, the efforts the Claude CLI accepts; `none` and `minimal` are refused before any call. Other
+flags: `--reps`, `--window`, `--case ID` (repeatable), `--claude-budget USD`, and `--filler TOKENS` (Claude
+arms only: prepends neutral filler to the input, to check that the harness does not move a model's score).
+`compare-bench.mjs` takes `--judge-budget USD`, `--exclude ARM` and `--inertness DIR` (the `--filler` run's out
+directory). A local run answered by a model other than the one requested is
+recorded as `substituted`, never scored, and tried again on resume, whether the reply was an answer or
+a failure that followed it (a reasoning-only, length-capped or cut-short reply carries the served id on
+the `--json` failure envelope of a single-pass review as `model` and `modelReported`). A scored run that named no served model
+the server confirmed (the server reported none, or lists no per-model catalogue, as llama.cpp and TGI do)
+cannot be checked, and the report counts those per arm. A run whose first reply failed model-side and was
+answered by a salvage follow-up is `retried`: final, never scored or ranked, whichever model replied, and
+counted per arm in the report. A scored run whose only attempt failed model-side, with no follow-up sent,
+has no timing, so it is left out of the response-time and generation-speed columns.
+
+A case is a directory holding `case.json` (its answer key) and the `before/` and `after/` trees of the
+change; `bench/lib/case-schema.mjs` defines the format and `bench/fixtures/synthetic/` has examples.
+`--cases` and `--out` must be outside this repository. `compare-bench.mjs` has two Claude judges
+(Opus and Sonnet) score each run; an item counts as found only when both agree, and splits are listed
+for a ruling. The report ranks models by defects found among those a later fix commit proved real, on
+the cases every ranked model has a scored run of (`--exclude ARM` drops a sparse arm). It refuses to
+rank records, or judge verdicts, made with different windows, plugin commits, uncommitted plugin code,
+canonical inputs or Claude CLI versions; `--allow-dirty` lets `review-bench.mjs` run on uncommitted
+`plugins/` or `bench/` code, but those records can never be ranked. The local arms stop when the
+plugin code changes during a run (a commit under `plugins/`, or `plugins/` going from clean to
+uncommitted or back), and the cell in flight writes no record. Every run reads that identity at the
+start, and each canonical-request capture is bracketed by readings: one taken under changed code is not
+saved and stops the run (a capture behind the Claude gate stops the Claude arms). Every run captures
+each case's request afresh and refuses, before any arm, when it differs from the one saved for that case
+(use a fresh `--out`, or delete that case's canonical file and its records); an identical one is kept and
+its recorded basis refreshed, so a key-only edit to `case.json` keeps its records. Not detected: a further uncommitted edit to an already uncommitted `plugins/`, or an
+edit made and reverted within one capture or cell. Both drivers refuse to start unless
+`git config core.hooksPath` is `.githooks` and that directory holds an executable `pre-push`, so a clone
+that produces results scans its own pushes; results copied by hand into a clone that never ran the bench
+are not scanned there. The hook reads its denylist from `~/Code/review-cases/denylist.txt`, or from the file
+named by `OAI_LEAK_DENYLIST`, and refuses every push when that file is missing or empty. A
+Claude CLI change during a call keeps no result and stops the Claude arms, or the judging. Set `DISABLE_AUTOUPDATER=1` for the whole of a
+benchmark run so the Claude CLI does not update mid-run. Claude runs bill your plan; both drivers
+take a dollar budget and resume where they stopped.
 
 ## License
 

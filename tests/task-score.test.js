@@ -76,7 +76,7 @@ test('matching is whitespace- and case-insensitive, so a reflowed reply still co
 
 test('an empty claim list is missed, never vacuously exact', async () => {
   // `[].every()` is true, which is how a sweep reports success from no evidence —
-  // the same trap bench/lib/ttl-verdict.mjs names.
+  // a vacuous-truth trap.
   assert.equal(profileOf([]), 'missed');
   assert.equal(scoreAnswer('anything at all', []).profile, 'missed');
 });

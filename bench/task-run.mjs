@@ -1,11 +1,9 @@
 // The task benchmark: what a local model's advisor answers actually demonstrate.
 //
-// Distinct from `bench/run.mjs` by construction, not by preference. That one
-// scores findings against anchors; there is no anchor in a prose answer, so this
-// one scores declared markers and says plainly what that is worth
-// (`MARKER_LIMITS`). It drives the real CLI through `--json` for the same reason
-// the review bench does: a harness that reimplemented the request would measure
-// a reimplementation and report the number as the command's.
+// There is no anchor in a prose answer to score against, so this scores declared
+// markers and says plainly what that is worth (`MARKER_LIMITS`). It drives the
+// real CLI through `--json` because a harness that reimplemented the request
+// would measure a reimplementation and report the number as the command's.
 //
 // **Guarded main, through the same `isMainModule` guard as every bench driver.**
 // Everything here is importable, and `runSweep` takes its executor so a test can

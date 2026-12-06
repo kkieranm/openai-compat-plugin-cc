@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "inverted-check",
+  "origin": {
+    "repo": "synthetic"
+  },
+  "keys": [
+    {
+      "id": "inverted-check",
+      "source": "fix-commit",
+      "file": "auth.js",
+      "lines": [
+        2,
+        2
+      ],
+      "summary": "The ownership check is inverted: everyone except the owner may edit."
+    }
+  ]
+}

@@ -9,8 +9,7 @@ export { authHeaders };
 /**
  * The first-token budget. Raised from 300s on measurement, not taste: a
  * cache-busted 52k-token prompt took 393.7s to its first token on the author's
- * machine (~132 tok/s of prefill), and the benchmark corpus's largest case is
- * bigger still, projecting to ~485s.
+ * machine (~132 tok/s of prefill), and larger review prompts project to ~485s.
  */
 export const DEFAULT_TIMEOUT_MS = 600_000;
 

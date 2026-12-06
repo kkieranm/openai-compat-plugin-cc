@@ -4,7 +4,7 @@
 // rather than replaced.
 //
 // Flags come BEFORE the ledger paths (parseArgs stops at the first positional),
-// the same order recover-sweep.mjs and compare.mjs use. Takes two or more ledgers
+// the same order recover-sweep.mjs uses. Takes two or more ledgers
 // — one has nothing to reproduce against.
 import { readFileSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';

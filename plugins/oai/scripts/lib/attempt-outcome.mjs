@@ -40,7 +40,7 @@ export const SHAPE_REJECTED = 'shape-rejected';
  * capability degrade is exactly that shape and changes only
  * `stream`/`stream_options`, leaving the messages byte-identical. Counting one
  * as a dispatch marked every degraded run's *answering* attempt warm-eligible,
- * and so silently emptied the benchmark's cold prefill column on any server that
+ * and so silently emptied the cold-prefill measurement on any server that
  * refuses `stream_options`.
  *
  * The conservatism runs deliberately in this direction. Over-marking DELETES
@@ -131,7 +131,7 @@ function obtainedResponse(error, { prefillMs } = {}) {
 
 /**
  * The entry, with a hook letting a layer that never held its handle reclassify
- * it. Non-enumerable: entries are serialized straight into the benchmark record,
+ * it. Non-enumerable: entries are serialized straight into the `--json` envelope,
  * and a function there would be dropped by `JSON.stringify` anyway — this keeps
  * it out of the recorded shape entirely.
  *

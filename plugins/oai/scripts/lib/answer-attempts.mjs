@@ -8,11 +8,10 @@ import { budgetError } from './http-errors.mjs';
  * Sending the request again when the server dropped it, rather than reporting a
  * dead request as a bad answer.
  *
- * Measured: across four full-corpus benchmark invocations, 27 of
- * 72 runs (37.5%) died server-side on LM Studio, on both a dense and an MoE
- * model. Nothing in the request path retried — the only loops were capability
- * ladders — so a flaky server made the benchmark unable to produce a number at
- * all, and the arm that was supposed to re-establish a baseline closed blocked.
+ * Measured: across four full-corpus runs, 27 of 72 reviews (37.5%) died
+ * server-side on LM Studio, on both a dense and an MoE model. Nothing in the
+ * request path retried — the only loops were capability ladders — so a flaky
+ * server could not produce a review at all.
  *
  * The loop lives here, spanning `postWithDegrade` **and** `finishAnswer`,
  * because that pair is the smallest unit that can see every failure shape: the
@@ -32,8 +31,8 @@ export const DEFAULT_MAX_ATTEMPTS = 3;
  * incident needed a manual unload to clear — so retrying instantly is retrying
  * into the same condition that just failed. Fixed rather than exponential: with
  * at most two retries an exponential schedule is two numbers pretending to be a
- * policy. Recorded on the attempt, so the next characterization run can say
- * whether pacing helped instead of us guessing again.
+ * policy. Recorded on the attempt, so a reader of the ledger can say whether
+ * pacing helped instead of guessing.
  */
 export const RETRY_DELAY_MS = 2_000;
 
@@ -158,7 +157,7 @@ export async function answerWithRetry(profile, body, options) {
       // Bounded by what is LEFT of the cap, never the full delay. Sleeping the
       // whole 2s with 200ms remaining overruns a cap this plugin promises covers
       // retries — and then rethrows the delivery error rather than the
-      // deadline one, so the benchmark files a wall-clock kill as a server drop.
+      // deadline one, so a wall-clock kill is filed as a server drop.
       waitedMs = Number.isFinite(expiresAt) ? Math.max(0, Math.min(retryDelayMs, expiresAt - performance.now())) : retryDelayMs;
       await sleep(waitedMs);
       // Re-checked after the wait, not only before it: the cap can fall due

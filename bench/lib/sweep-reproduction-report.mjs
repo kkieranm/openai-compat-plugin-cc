@@ -10,9 +10,7 @@
 // grammar's view: the matrix COLUMN HEADER composes a variable number of run stamps via
 // `runs.map((r) => safeInline(r.stamp))` — wrapped, but not a `${…}` — so a stamp there
 // is safe, yet a value ADDED to that map must be wrapped by hand. The per-row cell glyphs
-// and the ` ⚑` flag are fixed trusted text, not untrusted values. compare-report.mjs
-// shares that column-header residual; its data rows go further and concatenate wholly,
-// where this file's data row keeps sha/n/k as scanned sinks.
+// and the ` ⚑` flag are fixed trusted text, not untrusted values.
 import { safeCodeSpan, safeInline, displayReason } from './markdown-safe.mjs';
 import { groupRuns, reproductionOf } from './sweep-reproduction.mjs';
 

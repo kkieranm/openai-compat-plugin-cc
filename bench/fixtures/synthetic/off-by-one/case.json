@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "off-by-one",
+  "origin": {
+    "repo": "synthetic"
+  },
+  "keys": [
+    {
+      "id": "off-by-one",
+      "source": "fix-commit",
+      "file": "sum.js",
+      "lines": [
+        3,
+        3
+      ],
+      "summary": "The loop bound `i <= xs.length` reads one past the end, adding undefined and returning NaN."
+    }
+  ]
+}

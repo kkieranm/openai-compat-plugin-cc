@@ -261,19 +261,15 @@ Two corollaries the same review produced, both worth checking before adding a se
   ("Raise `--max-tokens`") as the reason and discarded the fact ("ran out of tokens").
 
 **Guarded by** `tests/review-json.test.js` — "an unarmed size check reaches the JSON, as it always
-has the text footer" — and `tests/bench-report.test.js` — "every run lands in exactly one bucket, so
-the row accounts for itself" and "a failed run reports what happened, not the advice that followed
-it".
+has the text footer".
 
 ## Every field a downstream artifact reads must be validated where cases are loaded
 
-`bench/lib/corpus.mjs` validates the fields a case manifest needs and says so; `dropped` was consumed
+A benchmark's case loader validated the fields a case manifest needs and said so; `dropped` was consumed
 unconditionally by the report and checked nowhere. A manifest missing it loaded fine, every model call
 was paid for, and the render then died on a raw `TypeError` — *before* the per-run records were
 written, so the run lost its report and its evidence together. A validator's promise is only worth the
 fields somebody remembered to list, so derive the list from what is read, not from what came to mind.
-**Guarded by** `tests/bench-corpus.test.js` — "a manifest without \"dropped\" is refused by the
-loader, not by the renderer".
 
 ## A library's invisible default outranks the value you configured
 
@@ -304,7 +300,7 @@ satisfies forever — activity that proves nothing about generation.
 ## A budget that discards its own censored data
 
 **Confirmed 2026-07-28.** A guard that truncates output leaves *right-censored* data behind,
-and the two obvious readings of it are both wrong. `bench/lib/report.mjs` excluded every guillotined
+and the two obvious readings of it are both wrong. A benchmark report excluded every guillotined
 run from recall — half the corpus, 17 of 41 runs, carrying two of the four anchored matches ever
 recorded. The opposite reading, folding them in as ordinary runs, is equally wrong: it counts every
 finding the run never reached as a confirmed miss.
@@ -331,8 +327,7 @@ Two sibling shapes to watch for, both found in the same review:
   claim behind a green tick.
 
 **Guarded by** `tests/review-schema.test.js` (formula and clamps across a swept range of reserves,
-and the per-run cut judgement) and `tests/bench-report.test.js` (the band collapses when nothing is
-cut; the buckets still sum to the run count).
+and the per-run cut judgement).
 
 ## A measurement that averages across a boundary it cannot see
 
@@ -356,13 +351,15 @@ Three shapes worth recognising, each of which cost a draft:
   attempt, or measure neither.** And a null on one side must never reach the arithmetic —
   `durationMs - null` is `durationMs`, which relabels a whole run's wall clock as generation without
   raising anything.
-- **A fixture that is only accidentally fixed.** `materialize()` builds a fresh repo per run and
-  `--commit HEAD` sends `git show HEAD`, whose first three lines carry the commit sha and date — so
-  the "same" case sent different bytes whenever two runs fell in different clock seconds. Inside one
-  second they agree, which is what a test reproduces; minutes apart they do not, which is what a real
-  run reproduces. **When a test and production sample a clock at different rates, the test proves the
-  case that never happens.** The guard therefore asserts the pinned date is in force, not merely that
-  two materializations agree — agreement alone passes against the defect.
+- **A fixture that is only accidentally fixed.** A fresh repo per run sends different bytes if the
+  request carries the commit's identity: `git show HEAD` puts the commit sha and date in its first
+  three lines, so the "same" case differed whenever two runs fell in different clock seconds. Inside
+  one second they agree, which is what a test reproduces; minutes apart they do not, which is what a
+  real run reproduces. **When a test and production sample a clock at different rates, the test proves
+  the case that never happens.** `materializeCase` leaves the case as uncommitted work, so the review
+  sends `git diff HEAD`, which carries blob ids and repo-relative paths and neither sha nor date, and
+  every `review-bench` run compares the fresh canonical request's sha256 with the saved one, so drift
+  refuses the run instead of mixing inputs.
 
 **A fourth shape, and the one that took two goes to get right.** The sentence explaining the split
 wanted a symmetry it does not have. Draft one: *"prefill figures are not comparable run to run;
@@ -388,9 +385,7 @@ asking why two live runs disagreed on a figure that is a property of the input.
 
 **Guarded by** `tests/timing.test.js` (a fake server stalling on both sides of its first token, so a
 stamp taken at either end fails; two delays, because one leaves the assertion flaky rather than
-false), `tests/bench-corpus.test.js` (the pinned commit date), and `tests/bench-report-timing.test.js`
-(separate columns, partial-measurement cells, a computed ratio omitted rather than printed as
-`Infinity×`, and a prompt-size column asserted over **three** runs so a sum cannot pass).
+false).
 
 ## A budget handed down as a duration is re-armed by every retry
 
@@ -510,12 +505,10 @@ had to be fixed, because a false refusal in the status command is a lie about th
 
 ## An invariant enforced in a different file from the one that depends on it
 
-`case-rows.mjs` computes `scored + truncated + unreadable + failed = runs`. Three of those buckets
-filtered `!run.error` themselves; `scored` did not, and stayed correct only because `run.mjs`
-declined to attach a score to a failed run. `case-rows.mjs`'s `buckets()` states the same kind of
-assumption for the cut subset — "the assumption holds only while `run.mjs` attaches a score to every
-parsed reply, and nothing here would notice if it stopped" — and the `scored` one came true the
-moment a run could carry a report, a scoreable reply and a failure at once. Enforce a sum's
+A benchmark's per-case row computed `scored + truncated + unreadable + failed = runs`. Three of those
+buckets filtered `!run.error` themselves; `scored` did not, and stayed correct only because the run
+driver declined to attach a score to a failed run. The same kind of assumption was stated for the cut
+subset, and the `scored` one came true the moment a run could carry a report, a scoreable reply and a failure at once. Enforce a sum's
 precondition where the sum is computed.
 
 ## A figure quoted as measured that traces to nothing in the cited evidence
@@ -587,11 +580,10 @@ that actually sends the replacement.
 ## Child-process argv built prompt-before-flags
 
 `/oai:task` deliberately refuses a flag-looking word inside the request text, so an argv with the
-prompt first is rejected in milliseconds. The bench warm-up built exactly that, and because warm-up
+prompt first is rejected in milliseconds. A benchmark's warm-up built exactly that, and because warm-up
 *records* its outcome rather than throwing, an arm would have carried on with a `warmed` entry that
 had warmed nothing and a first case still paying the model load. Invisible except by running it —
-and a `durationMs` of 84ms against the expected ~11s was the only tell. Guarded now by
-`tests/bench-warm-up.test.js`.
+and a `durationMs` of 84ms against the expected ~11s was the only tell.
 
 ## A fix reported as landed that a stash cycle dropped, behind a test that could not see it
 
@@ -731,7 +723,7 @@ wrong about the code it described:
    `ENOTFOUND` and `ECONNREFUSED` are deliberate exclusions from `TRANSIENT_CONNECT_CODES`, so they
    carry that reason and reached nothing. **The instruction came from the task's framing itself** —
    inherited, not invented, and shipped unexamined until a wide finder read the whitelist.
-2. "The code that prompted it is not carried in this report." False: `report.mjs` prints a dead run's
+2. "The code that prompted it is not carried in this report." False: the report printed a dead run's
    whole stderr, and a Node syscall message embeds the code verbatim. The design had *already
    recorded* this — the prose contradicted its own author's note.
 3. "The message under 'Logical runs that did not complete' **usually** names the underlying code."
@@ -779,7 +771,7 @@ thread-carrying round before it did not.
 
 **The rule that came out of it: do not assert what a record LACKS — enumerate what it HOLDS.** An
 absence is a claim about an open set and cannot be pinned; a closed list is checkable in one place.
-The paragraph now names the ten fields, and the test pins the whole key set rather than one name,
+The paragraph names the ledger entry's fields, and `tests/attempt-record-shape.test.js` pins the whole key set rather than one name,
 which couples it to every ledger addition **on purpose** — a new field is exactly when a human must
 re-read the sentence.
 
@@ -807,13 +799,7 @@ the name `unreachable` as an obsolete limitation, and a reader of the report wou
 reachability finding that no record supports. The fix was to keep the hedge, correct the
 `ECONNREFUSED` clause beside it, and name the axis in both the prose and the table title.
 
-**Guarded by** `tests/bench-reason-notes.test.js` — the two-axis pair, which asserts the response
-clause and the reachability hedge together so neither can be dropped alone; the enumeration against a closed ledger entry
-(proved twice: simulating that copy turned it red, and the real fix then landed it and turned it red again, with the message the test was written to print); the `transport`
-paragraph's absence from a `non-retryable-transport`-only sweep, which is the gate `key === code`
-holds and `key.includes(code)` breaks; the `shape-rejected` assertion scoped through
-`paragraphAbout` rather than matching the count-table row; and the two-message fixture whose halves
-assert different things. **The prose sentences themselves are still checked by hand**, since no test
+**The prose sentences themselves are checked by hand**, since no test
 can read English: for each factual sentence in reader-facing output, name the set it quantifies over
 and the file that defines that set. If the sentence cites examples, confirm the examples are
 representative rather than the only members that work.
@@ -848,11 +834,6 @@ answer is "nothing", the guard does not guard.
 **The rule**: a precondition failure must be visible in the **return value or an exception**, never
 only in output a reader has to have been watching for. Where a run produces a record, the
 disqualification must be *in the record* — the reader of a JSON artifact never saw the stderr.
-
-**Guarded by** nothing committed yet, and that is deliberate: the driver these were found in was
-**withdrawn** from the commit that introduced it. Its tests — calibration-not-cleared,
-unconfirmed-TTL, survived-despite-unload, mixed-sweep — each assert the refusal rather than the
-message, and land when it does.
 
 **The meta-lesson, which is the reason this entry exists at all.** Pass 1 of the review found eight
 instances in one new file; pass 2 found ten more, **one introduced by pass 1's own fix**. Every one
@@ -1080,7 +1061,7 @@ parser does with hostile input — equivalence on the happy path is not equivale
 
 `/oai:review --base` and `--commit` hand their value to `git merge-base` and `git rev-parse --verify`, and
 `git merge-base --octopus HEAD` prints HEAD. Both flags refuse a value beginning with `-` before either call
-(`refuseOptionShaped` in `git-diff.mjs`), as the bench refuses `--from` (`bench/lib/sweep-window.mjs`); a ref
+(`refuseOptionShaped` in `git-diff.mjs`), as the sweep refuses `--from` (`bench/lib/sweep-window.mjs`); a ref
 whose short name begins with `-` is named by its full refname or its commit id. `--` is not used: it would
 serve `merge-base`, but `rev-parse --verify` refuses any revision after it, and one check serves both flags.
 `--end-of-options` is not used either, since the repository states no minimum git version. **Guarded by**
@@ -1222,22 +1203,20 @@ Confirmed twice: `scripts/oai-companion.mjs` (commit `31c98d7`) and `bench/revie
 queued stdio writes — so a large payload written to stdout or stderr just before the call can be
 truncated at the pipe buffer, with the reader seeing a partial, unparseable tail instead of the
 intended output. This is not specific to stderr or to a non-zero exit: `scripts/oai-companion.mjs`'s
-originally-confirmed instance truncated a large **stdout** JSON envelope, and `bench/ttl-challenge.mjs`
-writes to stdout before returning either `0` or `1`. Setting `process.exitCode` and letting the
+originally-confirmed instance truncated a large **stdout** JSON envelope, and a benchmark driver
+wrote to stdout before returning either `0` or `1`. Setting `process.exitCode` and letting the
 function return naturally lets Node drain every queued write before the process actually exits, with
 the same eventual exit code.
 
 The rule: a CLI entrypoint with a queued stdio write ahead of its exit sets `process.exitCode`, never
 calls `process.exit()`, regardless of which stream or which exit code. Where the write sits inside a
-`.catch()` or `catch` block that is not the last statement — `bench/run.mjs`'s `UserError` branch fell
+`.catch()` or `catch` block that is not the last statement — a benchmark driver's `UserError` branch fell
 through to an unconditional `throw error;` below it — a bare substitution changes behavior; add a
 `return;` (or otherwise restructure) so the branch still terminates that call the way `process.exit()`
 used to, without terminating the whole process.
 
-A follow-up pass applied the same fix to four sibling sites found by call-graph review of every
-`process.exit(` call in the repo's CLI surface (`bench/run.mjs`, `bench/recover-sweep.mjs`,
-`bench/task-run.mjs`, `bench/ttl-challenge.mjs` — the last of these has two call sites, one on its
-success path). Two files were deliberately left alone: `plugins/oai/scripts/lib/job-heartbeat.mjs`'s
+A follow-up pass applied the same fix to sibling sites found by call-graph review of every
+`process.exit(` call in the repo's CLI surface (`bench/recover-sweep.mjs`, `bench/task-run.mjs`). Two files were deliberately left alone: `plugins/oai/scripts/lib/job-heartbeat.mjs`'s
 `process.exit(0)` is not this defect — the exit's side effect (closing the model socket to stop
 generation server-side) is the point, not an accident — and `bench/task-cases/prototype-lookup/witness.mjs`
 is corpus data, not production CLI surface.
@@ -1285,7 +1264,7 @@ not resent, since the resend would wake the model".
 `process.argv[1] === fileURLToPath(import.meta.url)` looks like "am I the entry script", and it fails
 both ways. Invoked through a path containing a symlink, Node resolves the link in `import.meta.url`
 but not in `argv[1]`, so the guard is false and the script does nothing: the tracker records
-`node <link>/bench/compare.mjs --bogus-flag` exiting 0 silently (2026-09-27, again 2026-10-04). Under `node -e
+`node <link>/bench/<driver>.mjs --bogus-flag` exiting 0 silently (2026-09-27, again 2026-10-04). Under `node -e
 CODE <path>` or `node -p CODE <path>`, Node runs no entry script yet puts `<path>` in `argv[1]`, so
 the guard is true for a module that was only imported, and importing it runs its `main` (recorded
 2026-10-04; reproduced 2026-10-07 on Node 26.3.1). Both are the same mistake: `argv[1]` is a string the
@@ -1313,27 +1292,15 @@ stderr for this reason.
 ## A comparison or fail-closed signal ranged over the clean subset
 
 A comparison, or a union signal meant to fail closed, must range over the population that produces
-the signal, not a display or "readable" subset. `bench/lib/run-buckets.mjs` `scoredRuns` is the one
-definition of the runs that produced recall; `compare-model.mjs` judges comparability over it, never
-the wider `measurable` set, which includes truncated and unreadable runs and can make two records'
-sets equal while their scored runs differ. The same shape in `review-report.mjs`: the merged
+the signal, not a display or "readable" subset. `commonCaseSet` in `bench/lib/bench-report.mjs` ranks
+arms on the cases every ranked arm has a scored run of, never on every case an arm ran, which includes
+failed, substituted and unfit cells and can make two arms' case sets equal while their scored runs differ. The same shape in `review-report.mjs`: the merged
 multi-pass `finishReason` is `'length'` when any pass — a parse-null one included — ended on `'length'`, because a
 parse-null pass is excluded from `readable` yet still carries its `finishReason`, and token
 exhaustion is a leading cause of an unreadable reply. Scoping the signal to the clean subset excludes
 exactly the members it exists to flag. Ask what population produces the compared thing and whether
 the signalled condition is itself a reason members drop out; the deciding test is a repro that makes
 the compared sets equal while the measured members differ.
-
-## A benchmark label must be locatable in the snapshot it is scored against
-
-A corpus defect is listed only if it can be pointed at in the snapshot the reviewer is shown: file,
-line range, and the exact source line as `anchor` (`bench/lib/score.mjs` `anchorHit` matches a finding
-whose evidence quotes it; a missing-code defect carries a null anchor and only the range applies).
-A claim that cannot be located goes in the case's `dropped` array with its reason, so the smaller
-denominator is visible; a misattributed label lowers the reviewer's recall for a defect that was
-never in the code it saw. Prefer the quoted-line anchor to line
-proximity. A clean control case declares `"control": true`, and `bench/lib/corpus.mjs` refuses a
-control that lists any defect or dropped claim, and a zero-defect case that is not a control.
 
 ## A guard removed from a shared predicate exposes healthy frames to it
 
@@ -1351,8 +1318,7 @@ signal").
   (`stream-collect.mjs`; `tests/token-reserve-cutoff.test.js`).
 - **`EventEmitter.emit` runs every listener synchronously; a `.then` continuation is a microtask.**
   Awaiting a promise resolved by an earlier listener observes the later listeners' effects; state set
-  alongside the event (`child.exitCode`) may not reflect them (`tests/ttl-episode.test.js`, "a close
-  firing after error is a no-op").
+  alongside the event (`child.exitCode`) may not reflect them.
 
 ## A test gate that holds more than the request it was added for
 

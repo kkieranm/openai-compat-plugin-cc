@@ -3,13 +3,11 @@ import { closeHandle, pendUntilReplaced, reclassifiable } from './attempt-outcom
 /**
  * Every request that actually went on the wire, and how each one ended.
  *
- * The benchmark scores *logical runs* — the attempt that answered — while
- * reliability is a property of *physical requests*, and conflating the two is
- * how a server that failed twice before answering reads as a healthy one. So
- * one entry per HTTP request, whatever caused it: the first try, a capability
- * degrade, the `response_format` fallback, or a retry after a delivery failure.
- * A failed attempt is missing data, never an observed miss — it must never reach
- * a recall denominator.
+ * The attempt that answered and the requests it took are different facts, and
+ * conflating them is how a server that failed twice before answering reads as a
+ * healthy one. So one entry per HTTP request, whatever caused it: the first
+ * try, a capability degrade, the `response_format` fallback, or a retry after a
+ * delivery failure. A failed attempt is missing data, never an observed miss.
  *
  * One ledger per command, not per call. `review-request.mjs` can call
  * `chatCompletion` twice for one review (the schema request, then the degraded
@@ -61,10 +59,10 @@ function newEntry(index, { body, cause, waitedMs }, dispatched) {
     entry: {
       index,
       cause,
-      // Request size — the
-      // axis that says whether failures cluster on large prompts. Characters
-      // rather than tokens: this layer has no tokenizer, so a character count
-      // is a measurement where a token figure would be an estimate.
+      // Request size, the axis that says whether failures cluster on large
+      // prompts. Characters rather than tokens: this layer has no tokenizer, so
+      // a character count is a measurement where a token figure would be an
+      // estimate.
       promptChars: serialized === 'null' ? null : serialized.length,
       // The reply budget this request asked for, so a refused budget and the
       // one that answered after it can be read side by side. `null` when the
@@ -82,8 +80,7 @@ function newEntry(index, { body, cause, waitedMs }, dispatched) {
       // `ECONNREFUSED` reached a host whose stack answered with a reset, and a
       // TLS rejection reached a peer outright, yet both record `false` beside an
       // `ENOTFOUND` that contacted nothing. Minted here rather than only in the
-      // closers because every closing path must leave the same key set, which
-      // `tests/bench-reason-notes.test.js` pins.
+      // closers because every closing path must leave the same key set.
       serverResponded: false,
       prefillMs: null,
       generationMs: null,
@@ -97,8 +94,7 @@ function newEntry(index, { body, cause, waitedMs }, dispatched) {
  * `warmEligible` means **an earlier dispatch in this ledger carried a
  * cache-compatible prompt** — the same requested model and byte-identical
  * messages. It does not mean the cache was warm, and the distinction is not
- * pedantry: nothing here can observe a server-side cache hit, exactly as the
- * benchmark's existing cache caveat already says of its own figures.
+ * pedantry: nothing here can observe a server-side cache hit.
  *
  * It is computed from the serialized messages rather than from "is this attempt
  * number greater than one", because those are different questions. A retry after
@@ -106,7 +102,7 @@ function newEntry(index, { body, cause, waitedMs }, dispatched) {
  * `response_format` fallback is also a later attempt but rewrites the prompt with
  * schema instructions, so it is not. Getting this from the attempt index would
  * have marked the fallback eligible and quietly excluded a genuinely cold
- * measurement from the benchmark's cold sample.
+ * measurement.
  */
 export function createLedger() {
   const entries = [];

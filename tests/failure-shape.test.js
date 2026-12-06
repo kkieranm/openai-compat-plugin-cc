@@ -17,8 +17,8 @@ test('a capability degrade does not make the answering attempt warm-eligible', (
   // The messages are byte-identical across a degrade rung — only `stream` and
   // `stream_options` change — so a naive prompt-history check marks the request
   // that actually answers as warm-eligible. On a server that refuses
-  // `stream_options` that is EVERY run, and the benchmark's cold prefill column
-  // empties itself with no caveat saying why.
+  // `stream_options` that is EVERY run, and the cold prefill timing a reader takes
+  // from the ledger empties itself with no caveat saying why.
   //
   // Computed from a real dispatch sequence rather than a hand-set fixture,
   // because a fixture cannot catch a rule about when the key is recorded.
@@ -91,7 +91,7 @@ test('a capability refusal whose replacement is never dispatched stays a FAILURE
   // iteration, BEFORE `ledger.begin` — so a cap falling due between the refusal
   // and the next dispatch ends the run with nothing replaced. Recorded as
   // negotiation, that terminal failure reads as `0 failed, 1 refused` and
-  // understates the reliability figure the benchmark exists to produce.
+  // understates how many requests failed.
   const ledger = createLedger();
   const body = { model: 'm', messages: [{ role: 'user', content: 'hello' }] };
   ledger.begin({ body, cause: { answerAttempt: 1, degrade: null } })
@@ -99,8 +99,8 @@ test('a capability refusal whose replacement is never dispatched stays a FAILURE
 
   assert.equal(ledger.entries()[0].outcome, 'failed');
   // And it is named, not left null: a 400 carries `.status` and never `.reason`,
-  // so without this the bench tallies it as `unclassified` beside genuinely
-  // unrecognised failures.
+  // so without this a reader would file it beside genuinely unrecognised
+  // failures.
   assert.equal(ledger.entries()[0].reason, SHAPE_REJECTED);
 });
 
@@ -122,7 +122,7 @@ test('the pending reclassification lands on ITS entry, not on whichever is last'
 test('a connection that died before the model spoke does not make the retry warm-eligible', () => {
   // No measured prefill means no model text ever arrived, so the prompt was
   // never processed and the retry's prefill is genuinely cold. Marking it warm
-  // would DELETE a real measurement from the benchmark's cold samples with no
+  // would DELETE a real measurement from the cold prefill samples with no
   // trace — the failure direction that matters.
   //
   // Deliberately NOT a byte count: `received` counts SSE keepalive comments and
@@ -192,7 +192,7 @@ test('a response_format refusal whose fallback is never dispatched stays a FAILU
 });
 
 test('a reclassified entry is still plain data in the record', () => {
-  // The hook must not leak into the benchmark's JSON.
+  // The hook must not leak into the `--json` ledger.
   const ledger = createLedger();
   ledger.begin({ body: { model: 'm', messages: [] }, cause: {} }).settle({});
   assert.ok(!Object.keys(ledger.entries()[0]).includes('markRefused'));

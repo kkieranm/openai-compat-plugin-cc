@@ -97,7 +97,7 @@ test('an entry script that no longer resolves is not main, and does not throw', 
 test('a driver imported under -e with its own path as argv[1] stays inert', async () => {
   // The driver's usage error would mean its main ran; the sentinel proves the
   // import itself completed.
-  const driver = join(REPO, 'bench', 'compare.mjs');
+  const driver = join(REPO, 'bench', 'review-sweep.mjs');
   const { stdout, stderr } = await run(process.execPath, [
     '--input-type=module',
     '-e',
@@ -115,7 +115,7 @@ test('a bench driver invoked through a symlinked checkout runs and reports its u
   const root = tempDir('oai-main-module-repo-');
   symlinkSync(REPO, join(root, 'checkout'));
   await assert.rejects(
-    run(process.execPath, [join(root, 'checkout', 'bench', 'compare.mjs'), '--bogus-flag']),
+    run(process.execPath, [join(root, 'checkout', 'bench', 'review-sweep.mjs'), '--bogus-flag']),
     (error) => error.code === 1 && /Unknown option "--bogus-flag"/.test(error.stderr),
   );
 });

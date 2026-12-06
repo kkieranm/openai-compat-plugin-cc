@@ -113,7 +113,7 @@ function reportFindings(parsed, context) {
  * The two halves of `durationMs` that a prompt cache treats differently: prefill
  * moves by ~37× between a cold and a warm run of the same prompt while
  * generation does not move at all, so a single total is two measurements welded
- * together — and the benchmark was averaging across the seam. Both are measured
+ * together, and an average across runs would blur the seam. Both are measured
  * inside the answering attempt rather than derived from `durationMs`, which
  * starts earlier and absorbs prompt building and any rejected attempt. Null on a
  * non-streamed reply, where no boundary was observed.
@@ -225,7 +225,7 @@ export function jsonReport(parsed, context) {
     model: result.model || model,
     // …and what was asked for, beside it, because "the run belongs to the model
     // that ran" is only half the fact. Recording the served id alone is what let
-    // a benchmark arm spend its whole wall clock on a model it did not claim to
+    // a harness arm spend its whole wall clock on a model it did not claim to
     // test and leave a record that read as clean. Measured: LM Studio answers a
     // request for a model it does not have with a normal completion from
     // whatever IS loaded.
@@ -296,10 +296,9 @@ export function jsonReport(parsed, context) {
     ...runTimings(result, { structured, structuredOutput: context.structuredOutput, ledger }),
     // One entry per PHYSICAL request — the first try, a capability degrade, the
     // response_format fallback, a retry after the server dropped one. The
-    // timings above belong to the attempt that *answered*; these are how the
-    // benchmark separates recall (a property of logical runs) from reliability
-    // (a property of every request that went on the wire). A failed attempt is
-    // missing data, never an observed miss. See attempt-ledger.mjs.
+    // timings above belong to the attempt that *answered*; these cover every
+    // request that went on the wire. A failed attempt is missing data, never an
+    // observed miss. See attempt-ledger.mjs.
     attempts: ledger ? ledger.entries() : null,
   };
 }
@@ -308,8 +307,8 @@ export function jsonReport(parsed, context) {
  * A run that failed, as one object — the other half of the `--json` contract.
  *
  * It makes `--json` machine-readable on failure as well as on success, so a
- * harness can tell *why* a run failed, not only *that* it did: `bench/run.mjs`
- * reads the failure's category from the structured `reason` field rather than
+ * harness can tell *why* a run failed, not only *that* it did: it reads the
+ * failure's category from the structured `reason` field rather than
  * pattern-matching stderr to tell a wall-clock cap from a 500.
  *
  * `reason` is the transport's own vocabulary where there is one
@@ -350,12 +349,22 @@ export function errorReport(error) {
     attempts: error?.attemptRecords ?? null,
     // Which model the run asked for, where the failure happened late enough to
     // know. A run whose every attempt died produced no report, so this is the
-    // only place the id survives — without it the reliability table cannot
-    // attribute an all-failed sweep to the model that failed.
+    // only place the id survives — without it the sweep's outcome reader cannot
+    // attribute an all-failed run to the model that failed.
     requestedModel: error?.requestedModel ?? null,
     // Attached beside `requestedModel` by the same command-level catch, and null
     // wherever that id is.
     declaredServedModel: error?.declaredServedModel ?? null,
+    // The model a failure's reply was served by, when the failure followed a
+    // reply, and whether the server named it. Only the review path fills it (a
+    // single-pass review's command-level catch); other callers, background
+    // failures included, leave it null. Copied fail-closed (a non-empty string,
+    // a boolean) because this object is persisted into `jobs.db`; `null`
+    // wherever the failure preceded any reply.
+    model: typeof error?.model === 'string' && error.model !== '' ? error.model : null,
+    modelReported: typeof error?.model === 'string' && error.model !== '' && typeof error?.modelReported === 'boolean'
+      ? error.modelReported
+      : null,
     // The sampling params the run was REQUESTED with, attached to the error by
     // the command-level catch — so a post-dispatch runaway records what it ran
     // under, and a pre-dispatch failure records what it would have. Not
@@ -672,22 +681,21 @@ export function reportPasses(passes, context) {
   const reasoning = reasoningWitness(usage);
   const durationMs = totalDuration(passes);
   const model = readable[0].result.model;
-  // Whole-run reliability aggregate for the bench (`attempt-rows.mjs` everyAttempt
-  // reads `report.attempts`). Over ALL passes — the same population and helper the
+  // Whole-run reliability aggregate, read by a harness from `report.attempts`.
+  // Over ALL passes — the same population and helper the
   // failure path's `allFailedError` uses — since a failed pass still issued real
   // requests; `null` when empty, never `[]` (an observed empty set). Mirrors
   // `durationMs`, which also sums over all passes; `usage` stays readable-only.
   const attemptRecords = aggregateAttempts(passes);
   const attempts = attemptRecords.length ? attemptRecords : null;
-  // The union's truncation signal for the bench (`run-buckets.mjs` truncatedRuns
-  // reads `report.finishReason === 'length'`). ANY pass carrying a `result` that
+  // The union's truncation signal, read by a harness as
+  // `report.finishReason === 'length'`. ANY pass carrying a `result` that
   // finished `'length'` marks the union truncated — a UNION CLASSIFICATION, never a
   // synthesized server value: a PARSE-NULL pass is a non-observation excluded from
   // `readable` yet still carries its `finishReason` (token-exhaustion is a leading
   // cause of a reply being unreadable), so ranging over `readable` would blind the
   // signal on exactly the passes most likely truncated. A THROWN pass has no
-  // `result`, so it is excluded — matching single-pass semantics, where a thrown
-  // run is `run.error` and `truncatedRuns` requires `!run.error`. The per-pass
+  // `result`, so it is excluded. The per-pass
   // literals stay in `passes[]`.
   const finishReason = passes.some((pass) => pass.result?.finishReason === 'length') ? 'length' : null;
 

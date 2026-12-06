@@ -51,7 +51,7 @@ function validateBoolean(raw, flag) {
  * through the code and the DTO; `wire` is the request body field; `validate`
  * turns the raw flag value into the coerced value or throws a `UserError`; an
  * optional `encode` builds the wire value from it, so the value every other
- * reader sees (the `--json` echo, the job DTO, the bench) stays the plain one.
+ * reader sees (the `--json` echo, the job DTO) stays the plain one.
  *
  * Deliberately does NOT include `temperature`/`max_tokens`: those predate this
  * registry, are validated and threaded separately, and the closed-body property

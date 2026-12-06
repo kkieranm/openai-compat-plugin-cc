@@ -1,12 +1,10 @@
 // The server configuration a run resolved and acted on — the effective context
 // window and its provenance, and which server-owned sampling/reasoning knobs
 // were left at a default this repo could not observe. Covers the leaf
-// (`run-context.mjs`), its persistence-boundary reader (`errorReport`), the
-// bench failure reducer (`failedRun`), and the `--json` envelope on both the
-// success and failure paths through the real CLI.
+// (`run-context.mjs`), its persistence-boundary reader (`errorReport`), and the
+// `--json` envelope on both the success and failure paths through the real CLI.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { failedRun } from '../bench/run.mjs';
 import { MAX_NOTE, boundNote } from '../bench/lib/sweep-ledger.mjs';
 import { persistRequest } from '../plugins/oai/scripts/lib/job-request.mjs';
 import { CONTEXT_SOURCES, describeModels, effectiveWindow } from '../plugins/oai/scripts/lib/model-info.mjs';
@@ -135,26 +133,6 @@ test('errorReport: a bare error carries all four run-context fields as null', ()
   assert.equal(report.contextSource, null);
   assert.equal(report.detectedWindow, null);
   assert.equal(report.serverConfig, null);
-});
-
-// --- bench/run.mjs failedRun --------------------------------------------------
-
-test('failedRun copies the run-context fields off a failed run\'s --json stdout', () => {
-  const err = {
-    stdout: JSON.stringify({
-      error: true,
-      reason: 'reasoning-only',
-      contextWindow: 61696,
-      contextSource: 'config',
-      detectedWindow: null,
-      serverConfig: { reasoningEffort: 'server-default-unobserved', temperature: 'server-default-unobserved', thinking: 'server-default-unobserved' },
-    }),
-    stderr: '',
-  };
-  const record = failedRun(err, {}, {}, false);
-  assert.equal(record.contextWindow, 61696);
-  assert.equal(record.contextSource, 'config');
-  assert.deepEqual(record.serverConfig, { reasoningEffort: 'server-default-unobserved', temperature: 'server-default-unobserved', thinking: 'server-default-unobserved' });
 });
 
 // --- CONTEXT_SOURCES drift guard ----------------------------------------------
@@ -295,7 +273,7 @@ test('an explicit --model reads that model\'s own detected window, not the defau
 test('a review FAILURE envelope carries the resolved window (a reserveFor refusal, thrown by reviewPlan)', async () => {
   // --max-tokens below the review reserve floor makes reviewPlan's reserveFor throw
   // AFTER resolveTarget but BEFORE the request — the post-resolution failure the
-  // whole-body wrap must cover. This is the motivating bench-review path. No chat
+  // whole-body wrap must cover. This is a post-resolution failure a harness reads the window off. No chat
   // request is sent (reserveFor throws first), so /models is the only route needed.
   // A detected window (32768) that CONFLICTS with the configured one (8192): config
   // wins the window and source, and the conflicting detected value rides out as

@@ -26,9 +26,6 @@ import {
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { estimateTokens } from '../plugins/oai/scripts/lib/context-guard.mjs';
-import { failedRun } from '../bench/run.mjs';
-import { caseRows } from '../bench/lib/case-rows.mjs';
-import { CASE } from './bench-report-fixtures.mjs';
 
 const DRIP_MS = 40;
 /** Comfortably over SALVAGE_MIN_REASONING_CHARS (500) before the cap fires. */
@@ -856,14 +853,14 @@ test('a trimmed salvage attempt that lands empty falls back to one untrimmed att
 
     // The full ledger sequence — the bug this fixture reproduces: the losing trimmed attempt
     // must NOT keep the `answered` outcome `settle()` gave it before its
-    // empty content was judged unusable, or `bench/lib/attempt-rows.mjs`'s
-    // `answeringAttempt()` (first `outcome === 'answered'` match) would pick
-    // the loser instead of the untrimmed fallback that actually answered.
+    // empty content was judged unusable, or a reader taking the first
+    // `outcome === 'answered'` attempt would pick the loser instead of the
+    // untrimmed fallback that actually answered.
     assert.equal(envelope.attempts.length, 3, 'original + the failed trimmed attempt + the untrimmed fallback attempt');
     assert.equal(
       envelope.attempts.filter((a) => a.outcome === 'answered').length,
       1,
-      'exactly one attempt answers — the invariant answeringAttempt() depends on',
+      'exactly one attempt answers — the invariant a first-answered reader depends on',
     );
     assert.equal(envelope.attempts[0].outcome, 'failed');
     assert.equal(envelope.attempts[0].reason, 'token-reserve-cutoff');
@@ -1502,10 +1499,8 @@ test('an untrimmed fallback the review deadline ends fails on that deadline', as
   });
 });
 
-test('a run whose follow-up the review deadline ends is counted capped by the bench', async () => {
-  // End to end: the companion's own --json envelope, read the way the bench
-  // reads a failed run. Counted as a model failure, it would set a harness
-  // limit beside the reviewer's results.
+test('a run whose follow-up the review deadline ends reports a deadline timeout', async () => {
+  // End to end: the companion's own --json envelope for a failed run.
   const handler = wideReasoningPastThresholdThenFollowUp(() => {
     // Never answered: the review's 2s deadline ends the follow-up.
   });
@@ -1525,11 +1520,6 @@ test('a run whose follow-up the review deadline ends is counted capped by the be
       envelope.attempts.map((attempt) => [attempt.outcome, attempt.reason]),
       [['failed', 'token-reserve-cutoff'], ['failed', 'deadline-timeout']],
     );
-
-    const run = failedRun({ stdout: result.stdout, stderr: result.stderr, message: 'exit 1' }, CASE, {}, false);
-    const [row] = caseRows([{ caseDef: CASE, runs: [run] }]);
-    assert.equal(row.failed, 1);
-    assert.equal(row.capped, 1);
   } finally {
     await server.close();
   }

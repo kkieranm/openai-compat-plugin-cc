@@ -154,7 +154,7 @@ export function mergePasses(readable) {
     // is `agreement`. It covers a location, which may join different defects.
     severities: [...entry.severityByPass.values()],
     // A canonical `summary` beside `summaries[]`: the text report and the
-    // benchmark's anchor matching both read `summary`, while `summaries[]` shows
+    // sweep report both read `summary`, while `summaries[]` shows
     // every distinct phrasing the passes used.
     summary: entry.summaries[0] ?? '',
     summaries: entry.summaries,
@@ -343,8 +343,8 @@ export function runCauses(passes) {
  * `passes[]`, so nothing is concealed; this is only the top-level summary a
  * reader who does not open `passes[]` still sees.
  * `degraded` is the same fail-closed OR: a union in which any readable pass ran
- * degraded (a requested `--structured-output` that fell back) is degraded, so a
- * bench degradation axis reading the merged record never mistakes it for clean.
+ * degraded (a requested `--structured-output` that fell back) is degraded, so
+ * the merged record never reads as clean when a pass degraded.
  */
 export function caveatUnion(readableReports, { unreadable, mergeOmitted, mergeListError }) {
   return {
@@ -403,7 +403,7 @@ function formatPassLine({ index, lens, durationMs, findings, reason, servedNote,
  * claims" disclaimer come for free, feeding it a merged parsed object whose
  * caveat flags are the fail-closed OR across readable passes. Every annotation
  * rides a DISPLAY-ONLY copy of the finding — never the stored `summary`, which
- * the JSON and the benchmark read.
+ * the JSON and the sweep report read.
  *
  * A merged finding with more than one distinct summary is where the location key
  * may have joined DIFFERENT defects at one line, so it is marked `— summaries
@@ -456,7 +456,7 @@ export function passesText(merged, { passCount, passSummaries, caveatFlags, labe
 }
 
 /**
- * The `--json` report: ONE merged object (the benchmark reads a single
+ * The `--json` report: ONE merged object (a harness reads a single
  * `JSON.parse(stdout)`), additive over the single-pass shape. `findings[]` is
  * the union (each carrying `summaries[]`, `severities[]` and `lenses[]`, plus `agreement` and
  * `readablePasses` on the `--passes` path only — the lens path omits that pair,
@@ -489,8 +489,7 @@ export function passesEnvelope(merged, { label, provider, requestedModel, declar
     // What varied across the passes: 'passes' (N plain passes of one prompt) or
     // 'lenses' (one pass per named lens). On the lens path `lenses` is the ordered
     // run list; each merged finding carries the lens(es) that flagged it in its own
-    // `lenses[]`. A comparison reads `strategy` to refuse ranking a lens record
-    // against a plain-passes one.
+    // `lenses[]`.
     strategy,
     lenses,
     passes: perPassReports,
@@ -528,11 +527,10 @@ export function passesEnvelope(merged, { label, provider, requestedModel, declar
     detectedWindow: detectedWindow ?? null,
     serverConfig: serverConfig ?? null,
     durationMs,
-    // Bench-consumed, additive-equivalent to the single-pass `jsonReport`'s own
-    // top-level pair. `attempts` is the whole-run reliability aggregate over ALL
-    // passes (`bench/lib/attempt-rows.mjs` everyAttempt), null when nothing was
-    // recorded. `finishReason` is the union's truncation signal
-    // (`bench/lib/run-buckets.mjs` truncatedRuns): `'length'` iff ANY pass carrying
+    // Additive-equivalent to the single-pass `jsonReport`'s own top-level pair,
+    // for a harness reading `--json`. `attempts` is the whole-run reliability
+    // aggregate over ALL passes, null when nothing was recorded. `finishReason`
+    // is the union's truncation signal: `'length'` iff ANY pass carrying
     // a result finished `'length'`, else `null` — a UNION CLASSIFICATION, never a
     // synthesized `'stop'`. Both are computed in `reportPasses`; see there for the
     // population rationale (all-passes vs the parse-null/thrown split).

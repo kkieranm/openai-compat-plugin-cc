@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "swallowed-error",
+  "origin": {
+    "repo": "synthetic"
+  },
+  "keys": [
+    {
+      "id": "swallowed-error",
+      "source": "fix-commit",
+      "file": "load.js",
+      "lines": [
+        3,
+        7
+      ],
+      "summary": "Every read or parse error is swallowed and an empty object returned, so a missing or corrupt file looks like an empty config."
+    }
+  ]
+}

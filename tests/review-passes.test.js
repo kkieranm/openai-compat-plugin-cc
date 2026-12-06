@@ -239,7 +239,7 @@ test('the shared target\'s merge omissions pass through the union unchanged', ()
 
 test('degraded on any readable pass makes the union degraded', () => {
   // The degraded OR: a union in which any readable pass ran degraded reads
-  // degraded, so a bench degradation axis never mistakes it for clean.
+  // degraded, so a reader of the union never mistakes it for clean.
   // Reverting the OR drops the key entirely (undefined), reding this.
   const flags = caveatUnion([{ degraded: false }, { degraded: true }], { unreadable: false });
   assert.equal(flags.degraded, true);

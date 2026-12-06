@@ -5,7 +5,7 @@
  * because the whitelists that decide retry and completion-shape membership are
  * here, and a refusal has to be absent from both by construction.
  *
- * Measured, not guessed. Across four full-corpus benchmark invocations,
+ * Measured, not guessed. Across four full-corpus runs,
  * **27 of 72 runs died server-side (37.5%)**, on both a dense 27B
  * and an MoE 35B-A3B — so the locus is LM Studio's shared serving path rather
  * than either model. Every one of them was a failure of *delivery*: an empty
@@ -61,7 +61,7 @@ export const STREAM_ERROR_FRAME = 'stream-error-frame';
  * `applyText` sets `sawContent` for **any** string including `''`, so a reply of
  * `content: ""` passes the two checks above and reaches the caller looking like a
  * successful completion. `/oai:review` then reported "the model did not return
- * findings in the requested shape" and the benchmark filed it as *unreadable* —
+ * findings in the requested shape" and a harness filed it as *unreadable* —
  * a dead request recorded as a bad answer, which is the censored-denominator
  * trap one layer down from where this repo already caught it.
  */
