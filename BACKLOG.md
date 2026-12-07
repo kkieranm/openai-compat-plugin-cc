@@ -68,3 +68,8 @@ Settings to vary per model: thinking on or off (`--enable-thinking`), reasoning 
 model's generation_config versus server defaults), and the window. Each setting is its own arm, and runs
 are compared on readable reviews, bugs found and response time over the same cases. Depends on #50's case
 repo and harness.
+
+Observed 2026-12-07: lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit on Unsloth Studio failed 8 of its first 25
+cases with `idle-timeout` ("stopped after 1 characters, with no further output for 60s"), mostly the larger
+prompts. The server sends one byte, then stays silent through prefill past the 60 s idle budget, so the
+review never runs. The idle budget per server is a setting to cover here.
