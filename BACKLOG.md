@@ -71,4 +71,18 @@ time (first 73%, second 37%) and lost the gain. The model now loads with MTP on 
 split judgments (one capped-xhigh, one presence penalty, two temperature 0.6) await owner rulings; none
 can change these conclusions. Judging the follow-up arms cost about $3.
 
+Three runs of each effort x MTP setting (2026-12-11), the same 27 cases; averages, with the range in
+brackets. A run out of reply budget is unscored and counts as finding nothing.
+
+| Setting | Bugs found (of 35) | Runs out of reply budget | Generation speed (tok/s) | Response time, median (s) | Reply tokens, median |
+|---|---|---|---|---|---|
+| low, MTP off | 13.3 (13-14) | 0.3 (0-1) | 46.4 | 148 (139-161) | 5.9k |
+| low, MTP on | 13.3 (11-15) | 0.7 (0-1) | 53.3 | 139 (135-142) | 6.1k |
+| high, MTP off | 11.7 (11-12) | 3.7 (3-4) | 46.1 | 265 (255-272) | 11.2k |
+| high, MTP on | 14.0 (12-15) | 1.7 (1-2) | 55.5 | 230 (227-235) | 11.7k |
+
+The bug ranges overlap, so no effort or MTP setting finds measurably more bugs. Low with MTP is as
+accurate as any and the fastest, and stays the default. High with MTP took 1.65 times as long as low with
+MTP.
+
 Not covered yet: the other local models, and the idle budget above.
