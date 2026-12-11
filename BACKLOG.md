@@ -28,8 +28,9 @@ Scope set by the owner: this model only. Loaded at the 61,696 window with specul
 vision projector off and one parallel slot (the settings it needs to fit). Unsloth already applies the
 model's own sampling (temperature 1.0, top_p 0.95, top_k 20), so the levers were reasoning effort and a
 thinking budget (`reasoning_budget` on Studio's load request, which caps thinking and then tells the model
-to answer). Presence penalty was not tested: Studio sends `presence_penalty` on every request (0 when
-unset), overriding a server-side default, so it needs the bench to pass sampling flags.
+to answer). Sampling defaults saved per model in Studio (`PUT /api/settings/model-sampling-defaults`) fill
+the fields a request leaves unset, and the companion sends none, so they reach the model: with temperature
+2.0 saved, replies turned to gibberish, as they did with 2.0 sent in the request.
 
 Arms on the 27 real-bug cases (35 bugs). A run that spent its whole reply budget (30,848 tokens) thinking
 gets a salvage follow-up and is unscored; here it counts as finding nothing. Local model, so no API cost.
@@ -49,4 +50,25 @@ cases it found 13 of 34 scored real bugs and 27 of 48 scored keys overall (defau
 with 3 of 43 runs out of reply budget (default: 6) and a 137 s median (default: 263 s). Judging cost about
 $5 for the whole tuning round.
 
-Not covered yet: the other local models, presence penalty, and the idle budget above.
+Low effort is now the server's default for this model: a saved launch override in Studio adds
+`reasoning_effort: "low"` to `--chat-template-kwargs`, and survives a reload. A run sending no effort used
+5.3k reply tokens per review (low 6.2k, high 10.9k) and found 13 of 35.
+
+Follow-up arms (2026-12-10), the same 27 cases, low effort. MTP is the model's own speculative-decoding
+head: it now fits the 61,696 window (it did not in #50) and is meant to change speed only.
+
+| Setting | Bugs found (of 35) | Runs out of reply budget | Generation speed (tok/s) | Response time, median / p90 (s) | Reply tokens, median |
+|---|---|---|---|---|---|
+| low, MTP off (no effort sent) | 13 | 0 | 46.4 | 139 / 315 | 5.3k |
+| low, MTP 2 draft tokens | 11 | 1 | 53.1 | 139 / 188 | 6.0k |
+| low, MTP 3 draft tokens | 14 | 0 | 47.2 | 146 / 316 | 7.3k |
+| low, MTP 2, presence penalty 1.5 | 13 | 0 | 50.4 | 124 / 216 | 5.4k |
+| low, MTP 2, temperature 0.6 | 12 | 0 | 56.3 | 156 / 253 | 7.5k |
+
+None of these moved bugs found beyond the one-or-two noise, so no sampling change is adopted. MTP with 2
+draft tokens (Studio's default) is 14% faster to generate; a third draft token was accepted 11.5% of the
+time (first 73%, second 37%) and lost the gain. The model now loads with MTP on at 2 draft tokens. Four
+split judgments (one capped-xhigh, one presence penalty, two temperature 0.6) await owner rulings; none
+can change these conclusions. Judging the follow-up arms cost about $3.
+
+Not covered yet: the other local models, and the idle budget above.
